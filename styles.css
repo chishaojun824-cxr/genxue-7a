@@ -263,6 +263,10 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .grammar-card { border: 1px solid #d9e5f5; border-radius: 13px; padding: 14px 16px; margin-bottom: 12px; background: var(--blue-soft); }
 .grammar-card strong { color: var(--blue); font-size: 13px; }
 .grammar-card p { margin: 6px 0; color: var(--ink-2); font-size: 12px; }
+.recite-card { padding: 20px; }
+.recite-card.done { border-color: #a9d2c3; }
+.recite-content { white-space: pre-wrap; line-height: 1.9; font-size: 13px; color: var(--ink); background: var(--panel-soft); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; max-height: 320px; overflow-y: auto; }
+.recite-content.hidden { display: none; }
 
 .quiz-toolbar { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; padding: 18px 20px; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 150px; }
@@ -378,7 +382,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .quiz-card { padding: 20px 16px; }
   .result-grid { grid-template-columns: 1fr; }
   .mobile-nav {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: repeat(5,1fr);
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: repeat(6,1fr);
     background: rgba(255,255,255,.96); border-top: 1px solid var(--line); backdrop-filter: blur(12px); padding: 7px 4px 9px;
   }
   .mobile-nav button { border: 0; background: transparent; color: var(--ink-3); display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; padding: 4px 0; }

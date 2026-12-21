@@ -10,7 +10,9 @@ let ui = {
   courseTab: "structure",
   quiz: null,
   search: "",
-  taskFilter: "pending"
+  taskFilter: "pending",
+  reciteSubject: "chinese",
+  reciteHidden: {}
 };
 
 const initialSubject = getSubject(ui.subjectId);
@@ -22,11 +24,17 @@ function loadState() {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) return JSON.parse(JSON.stringify(seedState));
     const parsed = JSON.parse(saved);
-    return {
+    const merged = {
       ...JSON.parse(JSON.stringify(seedState)),
       ...parsed,
-      taskStatuses: { ...seedState.taskStatuses, ...(parsed.taskStatuses || {}) }
+      taskStatuses: { ...seedState.taskStatuses, ...(parsed.taskStatuses || {}) },
+      recited: Array.isArray(parsed.recited) ? parsed.recited : []
     };
+    if (!merged.studentsCleared) {
+      merged.students = [];
+      merged.studentsCleared = true;
+    }
+    return merged;
   } catch (error) {
     return JSON.parse(JSON.stringify(seedState));
   }
@@ -197,6 +205,7 @@ function getPageMeta(page) {
     training: ["同步训练", `${subject.name}分层练习 · 自动批改`],
     tasks: ["班级任务", `${subject.name} · 老师布置的学习任务`],
     wrong: ["错题本", `${subject.name} · 按知识点归集`],
+    recite: ["背诵清单", "语文古诗文与英语单词短语"],
     teacher: ["班级学情", `${subject.name}教研组 · 任务与薄弱点`],
     curriculum: ["教材架构", "七年级上册 · 语文 / 数学 / 英语"],
     deploy: ["远程访问", "从本机预览到多人在线的部署路径"],
@@ -292,7 +301,7 @@ function render() {
   const metaClass = document.querySelector(".user-meta span");
   if (avatar) avatar.textContent = "迟";
   if (metaName) metaName.textContent = state.role === "teacher" ? "迟绍君" : "迟歆芮";
-  if (metaClass) metaClass.textContent = state.role === "teacher" ? `${subject.name}教研组` : "七年级（3）班";
+  if (metaClass) metaClass.textContent = state.role === "teacher" ? `${subject.name}教研组` : "博学（1）班";
 
   const content = document.getElementById("content");
   const renderers = {
@@ -301,6 +310,7 @@ function render() {
     training: renderTraining,
     tasks: renderTasks,
     wrong: renderWrong,
+    recite: renderRecite,
     teacher: renderTeacher,
     curriculum: renderCurriculum,
     deploy: renderDeploy,
@@ -801,24 +811,141 @@ function renderWrong() {
   `;
 }
 
+function buildReciteItems(subjectId) {
+  const items = [];
+
+  if (subjectId === "chinese") {
+    const subject = getSubject("chinese");
+    subject.units.forEach(unit => {
+      unit.lessons.forEach(lesson => {
+        const deep = deepContent.lessons[lesson.id];
+        if (deep?.source) {
+          items.push({
+            id: `recite-${lesson.id}`,
+            subjectId: "chinese",
+            title: deep.source.title,
+            kind: lesson.id === "zh-1-1" || lesson.id === "zh-1-2" ? "现代文全文" : "古诗文全文",
+            content: deep.source.original,
+            translation: deep.source.translation || "",
+            note: deep.source.notice || "",
+            lessonId: lesson.id,
+            unitTitle: unit.title
+          });
+        } else if (deep?.study?.length) {
+          items.push({
+            id: `recite-${lesson.id}-study`,
+            subjectId: "chinese",
+            title: `《${lesson.title}》重点语句`,
+            kind: "重点语句",
+            content: deep.study.map(item => `【${item.title}】${item.quote}\n${item.analysis}`).join("\n\n"),
+            translation: "",
+            note: "现代文版权作品仅保留短句赏析和精读卡，请对照课本背诵指定段落。",
+            lessonId: lesson.id,
+            unitTitle: unit.title
+          });
+        }
+      });
+    });
+  }
+
+  if (subjectId === "english") {
+    const subject = getSubject("english");
+    Object.entries(deepContent.units).filter(([id]) => id.startsWith("en-")).forEach(([id, data]) => {
+      const unit = subject.units.find(item => item.id === id);
+      const vocabulary = data.vocabulary.map(item => `${item.word}  ${item.meaning}${item.example ? `  / ${item.example}` : ""}`).join("\n");
+      const phrases = data.phrases.map(item => `${item.phrase}  ${item.meaning}`).join("\n");
+      const grammar = data.grammar.map(item => `【${item.title}】${item.rule}\n例：${item.example}`).join("\n\n");
+      items.push({
+        id: `recite-${id}`,
+        subjectId: "english",
+        title: `${unit?.title || id} · 单词短语`,
+        kind: "单词短语",
+        content: `核心单词\n${vocabulary}\n\n常用短语\n${phrases}\n\n语法要点\n${grammar}`,
+        translation: "",
+        note: "按单元背诵：先背单词，再背短语，最后用语法要点造句。",
+        lessonId: unit?.lessons[0]?.id,
+        unitTitle: unit?.title || id
+      });
+    });
+  }
+
+  return items;
+}
+
+function renderRecite() {
+  const items = buildReciteItems(ui.reciteSubject);
+  const recited = state.recited || [];
+  const done = items.filter(item => recited.includes(item.id)).length;
+  const percent = items.length ? Math.round((done / items.length) * 100) : 0;
+  const subjectName = getSubject(ui.reciteSubject).name;
+
+  return `
+    <div class="page-head">
+      <div><h1>重难点背诵清单</h1><p>语文古诗文全文与重点语句、英语单词短语与语法要点，集中背诵与打卡。</p></div>
+      <div class="page-actions">
+        <button class="btn" data-recite-mark-all>全部标记已背</button>
+        <button class="btn" data-recite-reset>重置本科进度</button>
+      </div>
+    </div>
+
+    <div class="card panel">
+      <div class="panel-head">
+        <div><h3>背诵进度</h3><p>当前学科：${escapeHTML(subjectName)} · 已背 ${done} / ${items.length} 项</p></div>
+        <span class="badge green">${percent}%</span>
+      </div>
+      <div class="quiz-progress"><span style="width:${percent}%"></span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+        <button class="badge ${ui.reciteSubject === "chinese" ? "green" : "gray"}" data-recite-subject="chinese" style="border:0">语文</button>
+        <button class="badge ${ui.reciteSubject === "english" ? "green" : "gray"}" data-recite-subject="english" style="border:0">英语</button>
+      </div>
+    </div>
+
+    <div class="note-box section">${ui.reciteSubject === "chinese" ? "古诗文、文言文保留完整原文和翻译；现代文仅保留重点短句与精读卡，请对照课本背诵教师指定段落。" : "英语按单元集中保留核心单词、常用短语和语法要点；建议在背诵时使用隐藏功能自测。"}</div>
+
+    <div class="grid grid-2 section">
+      ${items.map(item => {
+        const isDone = recited.includes(item.id);
+        const hidden = ui.reciteHidden[item.id];
+        return `
+          <div class="card recite-card ${isDone ? "done" : ""}">
+            <div class="panel-head">
+              <div><h3>${escapeHTML(item.title)}</h3><p>${escapeHTML(item.unitTitle)} · ${escapeHTML(item.kind)}</p></div>
+              <span class="badge ${isDone ? "green" : "gray"}">${isDone ? "已背" : "待背"}</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+              <button class="btn sm" data-recite-hide="${item.id}">${hidden ? "显示内容" : "隐藏内容"}</button>
+              <button class="btn sm ${isDone ? "" : "primary"}" data-recite-toggle="${item.id}">${isDone ? "取消已背" : "标记已背"}</button>
+              ${item.lessonId ? `<button class="btn sm ghost" data-lesson="${item.lessonId}">查看课程</button>` : ""}
+            </div>
+            <div class="recite-content ${hidden ? "hidden" : ""}">${escapeHTML(item.content)}</div>
+            ${item.translation ? `<div class="source-box translation" style="margin-top:12px"><div class="source-label">翻译 / 疏通</div><div class="source-text">${escapeHTML(item.translation)}</div></div>` : ""}
+            ${item.note ? `<div class="note-box" style="margin-top:12px">${escapeHTML(item.note)}</div>` : ""}
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
 function renderTeacher() {
   const subject = currentSubject();
   const tasks = state.assignedTasks.filter(task => task.subjectId === ui.subjectId);
-  const avgProgress = Math.round(state.students.reduce((sum, student) => sum + student.progress, 0) / state.students.length);
-  const avgAccuracy = Math.round(state.students.reduce((sum, student) => sum + student.accuracy, 0) / state.students.length);
+  const studentCount = state.students.length;
+  const avgProgress = studentCount ? Math.round(state.students.reduce((sum, student) => sum + student.progress, 0) / studentCount) : 0;
+  const avgAccuracy = studentCount ? Math.round(state.students.reduce((sum, student) => sum + student.accuracy, 0) / studentCount) : 0;
   const pending = tasks.filter(task => state.taskStatuses[task.id] !== "completed").length;
   return `
-    <div class="page-head"><div><h1>${escapeHTML(subject.name)}班级学情总览</h1><p>当前展示样板班级数据；学生端练习结果会进入同一套统计口径。</p></div><div class="page-actions"><button class="btn primary" data-open-assign>布置新任务</button></div></div>
+    <div class="page-head"><div><h1>${escapeHTML(subject.name)}班级学情总览</h1><p>当前学生名单为空；导入名单后，学生端练习结果会进入同一套统计口径。</p></div><div class="page-actions"><button class="btn primary" data-open-assign>布置新任务</button></div></div>
     <div class="grid grid-4">
-      <div class="card stat-card"><div class="stat-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></div><div class="stat-copy"><span>学生人数</span><strong>${state.students.length}</strong><small>2 个教学班</small></div></div>
-      <div class="card stat-card"><div class="stat-icon blue"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></div><div class="stat-copy"><span>平均完成率</span><strong>${avgProgress}%</strong><small>第一学期样板</small></div></div>
-      <div class="card stat-card"><div class="stat-icon orange"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div><div class="stat-copy"><span>平均正确率</span><strong>${avgAccuracy}%</strong><small>课堂与练习综合</small></div></div>
+      <div class="card stat-card"><div class="stat-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></div><div class="stat-copy"><span>学生人数</span><strong>${studentCount}</strong><small>待导入学生名单</small></div></div>
+      <div class="card stat-card"><div class="stat-icon blue"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></div><div class="stat-copy"><span>平均完成率</span><strong>${studentCount ? avgProgress + "%" : "—"}</strong><small>导入学生后显示</small></div></div>
+      <div class="card stat-card"><div class="stat-icon orange"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div><div class="stat-copy"><span>平均正确率</span><strong>${studentCount ? avgAccuracy + "%" : "—"}</strong><small>导入学生后显示</small></div></div>
       <div class="card stat-card"><div class="stat-icon red"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/></svg></div><div class="stat-copy"><span>待跟进任务</span><strong>${pending}</strong><small>本科目未闭合</small></div></div>
     </div>
     <div class="grid grid-2 section">
       <div class="card panel">
-        <div class="panel-head"><div><h3>学生进度</h3><p>样板数据：按完成率与正确率查看</p></div><span class="badge green">实时样板</span></div>
-        <div class="table-wrap"><table><thead><tr><th>学生</th><th>班级</th><th>完成率</th><th>正确率</th><th>薄弱点</th></tr></thead><tbody>${state.students.map(student => `<tr><td><strong>${escapeHTML(student.name)}</strong></td><td>${escapeHTML(student.className)}</td><td><span class="mini-bar"><span style="width:${student.progress}%"></span></span>${student.progress}%</td><td>${student.accuracy}%</td><td><span class="badge orange">${escapeHTML(student.weak)}</span></td></tr>`).join("")}</tbody></table></div>
+        <div class="panel-head"><div><h3>学生进度</h3><p>当前暂无学生数据，导入名单后显示</p></div><span class="badge gray">待导入</span></div>
+        ${studentCount ? `<div class="table-wrap"><table><thead><tr><th>学生</th><th>班级</th><th>完成率</th><th>正确率</th><th>薄弱点</th></tr></thead><tbody>${state.students.map(student => `<tr><td><strong>${escapeHTML(student.name)}</strong></td><td>${escapeHTML(student.className)}</td><td><span class="mini-bar"><span style="width:${student.progress}%"></span></span>${student.progress}%</td><td>${student.accuracy}%</td><td><span class="badge orange">${escapeHTML(student.weak)}</span></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">暂无学生进度数据</div>`}
       </div>
       <div class="card panel">
         <div class="panel-head"><div><h3>任务完成情况</h3><p>任务发布后自动同步学生端</p></div></div>
@@ -1033,6 +1160,52 @@ document.addEventListener("click", event => {
     saveState();
     navigate(state.role === "teacher" ? "teacher" : "dashboard");
     toast(state.role === "teacher" ? "已切换到教师端" : "已切换到学生端");
+    return;
+  }
+
+  const reciteSubject = target.closest("[data-recite-subject]");
+  if (reciteSubject) {
+    ui.reciteSubject = reciteSubject.dataset.reciteSubject;
+    render();
+    return;
+  }
+
+  const reciteToggle = target.closest("[data-recite-toggle]");
+  if (reciteToggle) {
+    const id = reciteToggle.dataset.reciteToggle;
+    state.recited = state.recited || [];
+    const index = state.recited.indexOf(id);
+    if (index >= 0) state.recited.splice(index, 1);
+    else state.recited.push(id);
+    saveState();
+    toast(index >= 0 ? "已取消背诵标记" : "已标记为背诵完成");
+    render();
+    return;
+  }
+
+  const reciteHide = target.closest("[data-recite-hide]");
+  if (reciteHide) {
+    const id = reciteHide.dataset.reciteHide;
+    ui.reciteHidden[id] = !ui.reciteHidden[id];
+    render();
+    return;
+  }
+
+  if (target.closest("[data-recite-mark-all]")) {
+    const ids = buildReciteItems(ui.reciteSubject).map(item => item.id);
+    state.recited = [...new Set([...(state.recited || []), ...ids])];
+    saveState();
+    toast("本科背诵内容已全部标记");
+    render();
+    return;
+  }
+
+  if (target.closest("[data-recite-reset]")) {
+    const ids = new Set(buildReciteItems(ui.reciteSubject).map(item => item.id));
+    state.recited = (state.recited || []).filter(id => !ids.has(id));
+    saveState();
+    toast("本科背诵进度已重置");
+    render();
     return;
   }
 

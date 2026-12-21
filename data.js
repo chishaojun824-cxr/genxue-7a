@@ -530,11 +530,7 @@ const seedState = {
     { id: "task-demo-2", title: "有理数概念与数轴训练", subjectId: "math", lessonId: "ma-1-3", difficulty: "基础", due: "2026-12-22 20:00", creator: "年级数学组" },
     { id: "task-demo-3", title: "Unit 1 一般现在时训练", subjectId: "english", lessonId: "en-u1-g", difficulty: "提升", due: "2026-12-23 20:00", creator: "年级英语组" }
   ],
-  students: [
-    { name: "林晓", className: "七年级（3）班", progress: 86, accuracy: 91, weak: "诗歌情感" },
-    { name: "周然", className: "七年级（3）班", progress: 72, accuracy: 78, weak: "词语表达效果" },
-    { name: "陈一诺", className: "七年级（3）班", progress: 94, accuracy: 88, weak: "有理数运算" },
-    { name: "赵子涵", className: "七年级（4）班", progress: 61, accuracy: 69, weak: "一般现在时" },
-    { name: "王思远", className: "七年级（4）班", progress: 78, accuracy: 83, weak: "文章结构" }
-  ]
+  students: [],
+  studentsCleared: true,
+  recited: []
 };
