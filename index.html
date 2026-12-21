@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="人教版七年级上册语文、数学、英语线上跟学系统：同步课程、知识精讲、分层训练、班级任务与错题复习。">
+  <title>初中跟学系统 · 七年级上册</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" id="brandMark">语</div>
+        <div class="brand-copy">
+          <strong id="brandName">跟学系统</strong>
+          <span id="brandScope">七年级上册 · 语数英</span>
+        </div>
+      </div>
+
+      <div class="sidebar-section-label">学习空间</div>
+      <nav class="side-nav" aria-label="主导航">
+        <button class="nav-item active" data-page="dashboard">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 21v-7h6v7"/></svg>
+          <span>学习首页</span>
+        </button>
+        <button class="nav-item" data-page="course">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg>
+          <span>同步课程</span>
+        </button>
+        <button class="nav-item" data-page="training">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h5M8 17h3"/></svg>
+          <span>同步训练</span>
+        </button>
+        <button class="nav-item" data-page="tasks">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/></svg>
+          <span>班级任务</span>
+        </button>
+        <button class="nav-item" data-page="wrong">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13l-4 3H4z"/><path d="M8 9h8M8 13h5"/></svg>
+          <span>错题本</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section-label">教学管理</div>
+      <nav class="side-nav" aria-label="教学管理导航">
+        <button class="nav-item" data-page="teacher">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+          <span>班级学情</span>
+        </button>
+        <button class="nav-item" data-page="curriculum">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h6v14H4zM14 6h6v14h-6z"/><path d="M4 10h6M14 14h6"/></svg>
+          <span>教材架构</span>
+        </button>
+        <button class="nav-item" data-page="deploy">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></svg>
+          <span>远程访问</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="version-dot"></div>
+        <div>
+          <strong>样板版本 v0.2</strong>
+          <span>七年级上册 · 语数英</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="menuBtn" aria-label="打开菜单">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="topbar-title">
+          <strong id="pageTitle">学习首页</strong>
+          <span id="pageSubtitle">今天也要稳步推进</span>
+        </div>
+        <div class="topbar-actions">
+          <label class="search-box">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+            <input id="globalSearch" type="search" placeholder="搜索课文、知识点或练习" autocomplete="off">
+          </label>
+          <div class="subject-switch" id="subjectSwitch" role="group" aria-label="学科切换"></div>
+          <div class="role-switch" role="group" aria-label="角色切换">
+            <button class="active" data-role="student">学生端</button>
+            <button data-role="teacher">教师端</button>
+          </div>
+          <div class="user-chip">
+            <div class="user-avatar">迟</div>
+            <div class="user-meta"><strong>迟歆芮</strong><span>七年级（3）班</span></div>
+          </div>
+        </div>
+      </header>
+
+      <main id="content" class="content" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <nav class="mobile-nav" aria-label="移动端导航">
+    <button class="active" data-page="dashboard"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21H3z"/></svg><span>首页</span></button>
+    <button data-page="course"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/></svg><span>课程</span></button>
+    <button data-page="training"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h5"/></svg><span>训练</span></button>
+    <button data-page="tasks"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/></svg><span>任务</span></button>
+    <button data-page="wrong"><svg viewBox="0 0 24 24"><path d="M4 4h16v13l-4 3H4z"/></svg><span>错题</span></button>
+  </nav>
+
+  <div id="modalRoot"></div>
+  <div id="toastRoot" class="toast-root" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="content.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
