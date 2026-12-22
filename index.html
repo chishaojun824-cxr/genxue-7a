@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="人教版七年级上册语文、数学、英语线上跟学系统：同步课程、知识精讲、分层训练、班级任务与错题复习。">
-  <title>初中跟学系统 · 七年级上册</title>
+  <meta name="description" content="人教版初中七至九年级语文、数学、英语线上跟学系统：同步课程、知识精讲、分层训练、背诵清单、班级任务与错题复习。">
+  <title>初中跟学系统 · 七八九年级全六册</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -65,8 +65,8 @@
       <div class="sidebar-footer">
         <div class="version-dot"></div>
         <div>
-          <strong>样板版本 v0.2</strong>
-          <span>七年级上册 · 语数英</span>
+          <strong>跟学系统 v1.0</strong>
+          <span>七至九年级全六册 · 语数英</span>
         </div>
       </div>
     </aside>
@@ -85,6 +85,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
             <input id="globalSearch" type="search" placeholder="搜索课文、知识点或练习" autocomplete="off">
           </label>
+          <select class="volume-select" id="volumeSelect" aria-label="册别切换"></select>
           <div class="subject-switch" id="subjectSwitch" role="group" aria-label="学科切换"></div>
           <div class="role-switch" role="group" aria-label="角色切换">
             <button class="active" data-role="student">学生端</button>
@@ -114,7 +115,13 @@
   <div id="toastRoot" class="toast-root" aria-live="polite"></div>
 
   <script src="data.js"></script>
+  <script src="vol-init.js"></script>
   <script src="content.js"></script>
+  <script src="grade-7b.js"></script>
+  <script src="grade-8a.js"></script>
+  <script src="grade-8b.js"></script>
+  <script src="grade-9a.js"></script>
+  <script src="grade-9b.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,10 +1,13 @@
-const STORAGE_KEY = "genxue-seven-grade-state-v2";
+finalizeCatalog();
+
+const STORAGE_KEY = "genxue-seven-grade-state-v3";
 
 let state = loadState();
 let ui = {
   page: "dashboard",
   previousPage: "dashboard",
   subjectId: state.subjectId || "chinese",
+  volumeId: state.volumeId || "7a",
   unitId: null,
   lessonId: null,
   courseTab: "structure",
@@ -12,6 +15,7 @@ let ui = {
   search: "",
   taskFilter: "pending",
   reciteSubject: "chinese",
+  reciteVolume: "all",
   reciteHidden: {}
 };
 
@@ -62,8 +66,19 @@ function currentSubject() {
   return getSubject(ui.subjectId);
 }
 
+function currentVolume() {
+  return catalog.volumes.find(volume => volume.id === ui.volumeId) || catalog.volumes[0];
+}
+
+function volumeUnits(subjectId = ui.subjectId, volumeId = ui.volumeId) {
+  const subject = getSubject(subjectId);
+  if (volumeId === null || volumeId === "all") return subject.units;
+  const volume = subject.volumes.find(item => item.volumeId === volumeId);
+  return volume ? volume.units : [];
+}
+
 function currentUnits() {
-  return currentSubject().units;
+  return volumeUnits(ui.subjectId, ui.volumeId);
 }
 
 function currentUnit() {
@@ -78,12 +93,12 @@ function currentLesson() {
   return currentLessons().find(lesson => lesson.id === ui.lessonId) || currentLessons()[0];
 }
 
-function allSubjectLessons(subjectId = ui.subjectId) {
-  return getSubject(subjectId).units.flatMap(unit => unit.lessons);
+function allSubjectLessons(subjectId = ui.subjectId, volumeId = ui.volumeId) {
+  return volumeUnits(subjectId, volumeId).flatMap(unit => unit.lessons);
 }
 
-function allSubjectQuestions(subjectId = ui.subjectId) {
-  return questionBank.filter(question => question.subjectId === subjectId);
+function allSubjectQuestions(subjectId = ui.subjectId, volumeId = ui.volumeId) {
+  return questionBank.filter(question => question.subjectId === subjectId && question.volumeId === volumeId);
 }
 
 function findLesson(lessonId) {
@@ -207,7 +222,7 @@ function getPageMeta(page) {
     wrong: ["错题本", `${subject.name} · 按知识点归集`],
     recite: ["背诵清单", "语文古诗文与英语单词短语"],
     teacher: ["班级学情", `${subject.name}教研组 · 任务与薄弱点`],
-    curriculum: ["教材架构", "七年级上册 · 语文 / 数学 / 英语"],
+    curriculum: ["教材架构", "七至九年级全六册 · 语文 / 数学 / 英语"],
     deploy: ["远程访问", "从本机预览到多人在线的部署路径"],
     search: ["搜索结果", "三科课文、知识点与练习"]
   };
@@ -241,10 +256,11 @@ function closeSidebar() {
 
 function switchSubject(subjectId) {
   const subject = getSubject(subjectId);
+  const units = volumeUnits(subject.id, ui.volumeId);
   ui.subjectId = subject.id;
   state.subjectId = subject.id;
-  ui.unitId = subject.units[0].id;
-  ui.lessonId = subject.units[0].lessons[0].id;
+  ui.unitId = units[0].id;
+  ui.lessonId = units[0].lessons[0].id;
   ui.courseTab = "structure";
   ui.quiz = null;
   ui.search = "";
@@ -255,11 +271,30 @@ function switchSubject(subjectId) {
   toast(`已切换到${subject.name}`);
 }
 
+function switchVolume(volumeId) {
+  if (!catalog.volumes.some(volume => volume.id === volumeId)) return;
+  ui.volumeId = volumeId;
+  state.volumeId = volumeId;
+  const units = volumeUnits(ui.subjectId, volumeId);
+  ui.unitId = units[0].id;
+  ui.lessonId = units[0].lessons[0].id;
+  ui.courseTab = "structure";
+  ui.quiz = null;
+  ui.search = "";
+  const input = document.getElementById("globalSearch");
+  if (input) input.value = "";
+  saveState();
+  render();
+  toast(`已切换到${currentVolume().label}`);
+}
+
 function focusLesson(lessonId) {
   const found = findLesson(lessonId);
   if (!found) return;
   ui.subjectId = found.subject.id;
   state.subjectId = found.subject.id;
+  ui.volumeId = found.unit.volumeId;
+  state.volumeId = found.unit.volumeId;
   ui.unitId = found.unit.id;
   ui.lessonId = found.lesson.id;
   ui.courseTab = "structure";
@@ -281,7 +316,14 @@ function render() {
   document.getElementById("brandMark").textContent = subject.short;
   document.getElementById("brandMark").style.background = `linear-gradient(145deg, ${subject.themeColor}, #6ea295)`;
   document.getElementById("brandName").textContent = `跟学${subject.name}`;
-  document.getElementById("brandScope").textContent = `七年级上册 · ${subject.edition}`;
+  document.getElementById("brandScope").textContent = `${currentVolume().label} · ${subject.edition}`;
+
+  const volumeSelect = document.getElementById("volumeSelect");
+  if (volumeSelect) {
+    volumeSelect.innerHTML = catalog.volumes.map(volume => `
+      <option value="${volume.id}" ${volume.id === ui.volumeId ? "selected" : ""}>${escapeHTML(volume.label)}</option>
+    `).join("");
+  }
 
   const switcher = document.getElementById("subjectSwitch");
   switcher.style.setProperty("--subject-color", subject.themeColor);
@@ -324,7 +366,7 @@ function subjectProgressCard(subject) {
   return `
     <button class="card stat-card" data-subject="${subject.id}" style="width:100%;text-align:left">
       <div class="stat-icon" style="background:${subject.themeColor}18;color:${subject.themeColor}">${escapeHTML(subject.short)}</div>
-      <div class="stat-copy"><span>${escapeHTML(subject.name)}</span><strong>${progressPercent(subject.id)}%</strong><small>${subject.units.length} 个单元 · ${allSubjectLessons(subject.id).length} 课</small></div>
+      <div class="stat-copy"><span>${escapeHTML(subject.name)}</span><strong>${progressPercent(subject.id)}%</strong><small>${volumeUnits(subject.id).length} 个单元 · ${allSubjectLessons(subject.id).length} 课</small></div>
     </button>
   `;
 }
@@ -343,7 +385,7 @@ function renderDashboard() {
   return `
     <section class="hero">
       <div class="hero-copy">
-        <div class="eyebrow">${escapeHTML(subject.name)} · ${escapeHTML(subject.edition)} · 七年级上册</div>
+        <div class="eyebrow">${escapeHTML(currentVolume().label)} · ${escapeHTML(subject.name)} · ${escapeHTML(subject.edition)}</div>
         <h1>把课堂进度，变成看得见的成长</h1>
         <p>按${escapeHTML(subject.name)}教材顺序学习，围绕重难点精讲，再用分层训练检验理解。每一次练习都会进入学情记录，帮助老师精准讲评。</p>
         <div class="hero-badges">
@@ -435,17 +477,21 @@ function renderCourse() {
 
     <div class="note-box">${escapeHTML(catalog.meta.copyrightNote)} ${escapeHTML(catalog.meta.editionNote)}</div>
 
-    <div class="card panel section" style="padding:16px 20px">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <div class="card panel section course-switch-panel">
+      <div class="switch-row">
+        <strong class="small">册别切换</strong>
+        ${catalog.volumes.map(volume => `<button class="badge ${volume.id === ui.volumeId ? "green" : "gray"}" data-volume="${volume.id}" style="border:0">${escapeHTML(volume.label)}</button>`).join("")}
+      </div>
+      <div class="switch-row">
         <strong class="small">单元切换</strong>
         ${currentUnits().map(item => `<button class="badge ${item.id === unit.id ? "green" : "gray"}" data-unit="${item.id}" style="border:0">${escapeHTML(item.title)}</button>`).join("")}
       </div>
-      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+      <div class="switch-row">
         ${unit.goals.map(goal => `<span class="badge blue">${escapeHTML(goal)}</span>`).join("")}
       </div>
     </div>
 
-    <div class="grid section" style="grid-template-columns:minmax(260px, 320px) 1fr;align-items:start">
+    <div class="grid course-layout section">
       <div class="card panel">
         <div class="panel-head"><div><h3>内容目录</h3><p>共 ${currentUnits().length} 个单元 · 本科 ${allSubjectLessons().length} 课</p></div></div>
         <div class="lesson-list">
@@ -811,12 +857,14 @@ function renderWrong() {
   `;
 }
 
-function buildReciteItems(subjectId) {
+function buildReciteItems(subjectId, volumeId = ui.reciteVolume || "all") {
   const items = [];
+  const inVolume = (id) => volumeId === "all" || id === volumeId;
 
   if (subjectId === "chinese") {
     const subject = getSubject("chinese");
     subject.units.forEach(unit => {
+      if (!inVolume(unit.volumeId)) return;
       unit.lessons.forEach(lesson => {
         const deep = deepContent.lessons[lesson.id];
         if (deep?.source) {
@@ -852,6 +900,7 @@ function buildReciteItems(subjectId) {
     const subject = getSubject("english");
     Object.entries(deepContent.units).filter(([id]) => id.startsWith("en-")).forEach(([id, data]) => {
       const unit = subject.units.find(item => item.id === id);
+      if (!unit || !inVolume(unit.volumeId)) return;
       const vocabulary = data.vocabulary.map(item => `${item.word}  ${item.meaning}${item.example ? `  / ${item.example}` : ""}`).join("\n");
       const phrases = data.phrases.map(item => `${item.phrase}  ${item.meaning}`).join("\n");
       const grammar = data.grammar.map(item => `【${item.title}】${item.rule}\n例：${item.example}`).join("\n\n");
@@ -894,9 +943,14 @@ function renderRecite() {
         <span class="badge green">${percent}%</span>
       </div>
       <div class="quiz-progress"><span style="width:${percent}%"></span></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+      <div class="switch-row" style="margin-top:16px">
         <button class="badge ${ui.reciteSubject === "chinese" ? "green" : "gray"}" data-recite-subject="chinese" style="border:0">语文</button>
         <button class="badge ${ui.reciteSubject === "english" ? "green" : "gray"}" data-recite-subject="english" style="border:0">英语</button>
+      </div>
+      <div class="switch-row">
+        <strong class="small">册别筛选</strong>
+        <button class="badge ${ui.reciteVolume === "all" ? "green" : "gray"}" data-recite-volume="all" style="border:0">全部六册</button>
+        ${catalog.volumes.map(volume => `<button class="badge ${ui.reciteVolume === volume.id ? "green" : "gray"}" data-recite-volume="${volume.id}" style="border:0">${escapeHTML(volume.label)}</button>`).join("")}
       </div>
     </div>
 
@@ -967,26 +1021,36 @@ function renderTeacher() {
 }
 
 function renderCurriculum() {
+  const totalLessons = catalog.subjects.reduce((sum, subject) => sum + allSubjectLessons(subject.id).length, 0);
   return `
-    <div class="page-head"><div><h1>七年级上册教材架构</h1><p>三科共用“年级 → 册次 → 单元 → 内容 → 知识点 → 题目”的数据模型。</p></div><button class="btn primary" data-page="course">查看当前学科</button></div>
+    <div class="page-head"><div><h1>七至九年级教材架构</h1><p>三科共用“年级 → 册次 → 单元 → 内容 → 知识点 → 题目”的数据模型，支持六册自由切换。</p></div><button class="btn primary" data-page="course">查看当前学科</button></div>
     <div class="note-box">${escapeHTML(catalog.meta.editionNote)} ${escapeHTML(catalog.meta.copyrightNote)}</div>
+    <div class="grid grid-4 section">
+      <div class="card stat-card"><div class="stat-icon"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/></svg></div><div class="stat-copy"><span>覆盖册次</span><strong>${catalog.volumes.length} 册</strong><small>七至九年级上下册</small></div></div>
+      <div class="card stat-card"><div class="stat-icon blue"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></div><div class="stat-copy"><span>同步课程</span><strong>${totalLessons} 课</strong><small>语文 / 数学 / 英语</small></div></div>
+      <div class="card stat-card"><div class="stat-icon orange"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="stat-copy"><span>训练题库</span><strong>${questionBank.length} 题</strong><small>选择 / 填空 / 解答</small></div></div>
+      <div class="card stat-card"><div class="stat-icon red"><svg viewBox="0 0 24 24"><path d="M4 4h16v13l-4 3H4z"/></svg></div><div class="stat-copy"><span>知识点</span><strong>${catalog.knowledgePoints.length} 个</strong><small>按学科分层归集</small></div></div>
+    </div>
     <div class="architecture-grid section">
       ${catalog.subjects.map(subject => `
         <button class="card grade-card" data-subject="${subject.id}" style="width:100%;text-align:left;border-color:${subject.id === ui.subjectId ? subject.themeColor : "var(--line)"}">
           <div style="display:flex;align-items:center;gap:10px"><div class="stat-icon" style="background:${subject.themeColor}18;color:${subject.themeColor}">${escapeHTML(subject.short)}</div><h3 style="margin:0">${escapeHTML(subject.name)} · ${escapeHTML(subject.edition)}</h3></div>
-          <div class="volume-row active" style="margin-top:14px"><span>七年级上册</span><span class="badge green">已建设</span></div>
-          <div class="volume-row"><span>七年级下册</span><span class="badge gray">待建设</span></div>
-          <div class="unit-map">${subject.units.map((unit, index) => `<span class="unit-chip ${unit.id === ui.unitId && subject.id === ui.subjectId ? "active" : ""}">${index + 1}</span>`).join("")}</div>
-          <p class="small muted" style="margin:12px 0 0">${subject.units.length} 个单元 · ${allSubjectLessons(subject.id).length} 课 · ${allSubjectQuestions(subject.id).length} 道样题</p>
+          ${catalog.volumes.map(volume => {
+            const units = volumeUnits(subject.id, volume.id);
+            const lessons = allSubjectLessons(subject.id, volume.id);
+            const count = questionBank.filter(q => q.subjectId === subject.id && q.volumeId === volume.id).length;
+            return `<div class="volume-row ${volume.id === ui.volumeId ? "active" : ""}"><span>${escapeHTML(volume.label)}</span><span class="muted tiny">${units.length}单元 · ${lessons.length}课 · ${count}题</span></div>`;
+          }).join("")}
+          <p class="small muted" style="margin:12px 0 0">全六册合计 ${subject.units.length} 个单元 · ${allSubjectLessons(subject.id, null).length} 课</p>
         </button>
       `).join("")}
     </div>
     <div class="card panel section">
-      <div class="panel-head"><div><h3>可扩展路径</h3><p>当前已完成七年级上册三科，后续按同一结构扩展</p></div></div>
+      <div class="panel-head"><div><h3>当前册次 · ${escapeHTML(currentVolume().label)}</h3><p>点击课时可直接进入跟学页面</p></div></div>
       <div class="flow">
-        <div class="flow-step"><strong>已上线</strong><span>七年级上册 · 语文 / 数学 / 英语</span></div>
-        <div class="flow-step"><strong>下一阶段</strong><span>七年级下册、八年级上册</span></div>
-        <div class="flow-step"><strong>最终目标</strong><span>七八九年级全学段覆盖</span></div>
+        <div class="flow-step"><strong>语文</strong><span>${volumeUnits("chinese").length} 单元 · ${allSubjectLessons("chinese").length} 课 · ${allSubjectQuestions("chinese").length} 题</span></div>
+        <div class="flow-step"><strong>数学</strong><span>${volumeUnits("math").length} 章 · ${allSubjectLessons("math").length} 课 · ${allSubjectQuestions("math").length} 题</span></div>
+        <div class="flow-step"><strong>英语</strong><span>${volumeUnits("english").length} 单元 · ${allSubjectLessons("english").length} 课 · ${allSubjectQuestions("english").length} 题</span></div>
       </div>
     </div>
   `;
@@ -1148,6 +1212,12 @@ document.addEventListener("click", event => {
     return;
   }
 
+  const volumeButton = target.closest("[data-volume]");
+  if (volumeButton) {
+    switchVolume(volumeButton.dataset.volume);
+    return;
+  }
+
   const pageButton = target.closest("[data-page]");
   if (pageButton) {
     navigate(pageButton.dataset.page);
@@ -1166,6 +1236,13 @@ document.addEventListener("click", event => {
   const reciteSubject = target.closest("[data-recite-subject]");
   if (reciteSubject) {
     ui.reciteSubject = reciteSubject.dataset.reciteSubject;
+    render();
+    return;
+  }
+
+  const reciteVolume = target.closest("[data-recite-volume]");
+  if (reciteVolume) {
+    ui.reciteVolume = reciteVolume.dataset.reciteVolume;
     render();
     return;
   }
@@ -1332,6 +1409,10 @@ document.addEventListener("click", event => {
 });
 
 document.addEventListener("change", event => {
+  if (event.target.id === "volumeSelect") {
+    switchVolume(event.target.value);
+    return;
+  }
   if (event.target.id !== "taskSubject") return;
   const select = document.getElementById("taskLesson");
   if (select) select.innerHTML = allSubjectLessons(event.target.value).map(lesson => `<option value="${lesson.id}">${escapeHTML(lesson.title)}</option>`).join("");
