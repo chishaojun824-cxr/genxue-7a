@@ -1,4 +1,5 @@
 finalizeCatalog();
+enrichCatalog();
 
 const STORAGE_KEY = "genxue-seven-grade-state-v3";
 
@@ -220,7 +221,7 @@ function getPageMeta(page) {
     training: ["同步训练", `${subject.name}分层练习 · 自动批改`],
     tasks: ["班级任务", `${subject.name} · 老师布置的学习任务`],
     wrong: ["错题本", `${subject.name} · 按知识点归集`],
-    recite: ["背诵清单", "语文古诗文与英语单词短语"],
+    recite: ["背诵清单", "语文古诗文 · 数学公式原理 · 英语单词短语"],
     teacher: ["班级学情", `${subject.name}教研组 · 任务与薄弱点`],
     curriculum: ["教材架构", "七至九年级全六册 · 语文 / 数学 / 英语"],
     deploy: ["远程访问", "从本机预览到多人在线的部署路径"],
@@ -425,7 +426,7 @@ function renderDashboard() {
       </div>
       <div class="card panel">
         <div class="panel-head"><div><h3>今日学习路径</h3><p>建议用 20–30 分钟完成一个闭环</p></div><span class="badge green">STEP BY STEP</span></div>
-        <div class="flow">
+        <div class="flow arrow-flow">
           <div class="flow-step"><strong>01 学</strong><span>阅读单元脉络与重难点精讲</span></div>
           <div class="flow-step"><strong>02 练</strong><span>完成对应内容的分层训练</span></div>
           <div class="flow-step"><strong>03 改</strong><span>查看解析，把错题加入复习任务</span></div>
@@ -532,17 +533,21 @@ function renderCourse() {
 
 function renderCourseTab(lesson) {
   if (ui.courseTab === "structure") {
+    const steps = lesson.structure || [];
     return `
-      <div class="panel-head"><div><h3>学习思路</h3><p>先把握整体，再进入细节</p></div></div>
-      <div class="flow">${lesson.structure.map((step, index) => `<div class="flow-step"><strong>${String(index + 1).padStart(2, "0")} ${escapeHTML(step.label)}</strong><span>${escapeHTML(step.focus)}</span></div>`).join("")}</div>
-      <div class="note-box" style="margin-top:18px">学习建议：对照教材，把每个环节的核心内容写成 4–6 字小标题，再用小标题复述。</div>
+      <div class="panel-head"><div><h3>学习脉络 · ${escapeHTML(lesson.title)}</h3><p>从整体定位到迁移复盘，前两步建立框架，后两步完成输出</p></div><span class="badge blue">${steps.length} 步闭环</span></div>
+      <div class="flow">${steps.map((step, index) => `<div class="flow-step"><strong>${String(index + 1).padStart(2, "0")} ${escapeHTML(step.label)}</strong><span>${escapeHTML(step.focus)}</span></div>`).join("")}</div>
+      <div class="note-box" style="margin-top:18px">脉络速记：先对照教材完成定位与梳理，再进入「重难点精讲」与「深度内容」，最后用「自练任务」检验闭环。</div>
     `;
   }
   if (ui.courseTab === "keypoints") {
+    const points = lesson.keyPoints || [];
+    const core = points.filter(item => item.level === "核心").length;
+    const hard = points.filter(item => item.level === "难点").length;
     return `
-      <div class="panel-head"><div><h3>重难点清单</h3><p>核心概念、易错点与方法提示</p></div><span class="badge blue">${lesson.keyPoints.length} 个知识点</span></div>
-      ${lesson.keyPoints.map(point => `
-        <div class="key-point"><div class="key-point-head"><span class="badge ${point.level === "核心" ? "green" : point.level === "难点" ? "orange" : "blue"}">${escapeHTML(point.level)}</span><h4>${escapeHTML(point.title)}</h4></div><p>${escapeHTML(point.content)}</p><div class="tip-box">方法提示：${escapeHTML(point.tip)}</div></div>
+      <div class="panel-head"><div><h3>重难点精讲 · ${escapeHTML(lesson.title)}</h3><p>核心概念、公式语法、易错辨析与考点迁移</p></div><span class="badge blue">${points.length} 项 · 核心 ${core} / 难点 ${hard}</span></div>
+      ${points.map((item, index) => `
+        <div class="key-point"><div class="key-point-head"><span class="badge ${item.level === "核心" ? "green" : item.level === "难点" ? "orange" : "blue"}">${escapeHTML(item.level)}</span><h4>${String(index + 1).padStart(2, "0")} ${escapeHTML(item.title)}</h4></div><p>${escapeHTML(item.content)}</p><div class="tip-box">方法提示：${escapeHTML(item.tip)}</div></div>
       `).join("")}
     `;
   }
@@ -550,9 +555,11 @@ function renderCourseTab(lesson) {
     return renderDeepContent(lesson);
   }
   if (ui.courseTab === "prompts") {
+    const prompts = lesson.prompts || [];
     return `
-      <div class="panel-head"><div><h3>对照教材完成</h3><p>这些问题用于检查是否真正理解</p></div></div>
-      <ol class="prompt-list">${lesson.prompts.map(prompt => `<li>${escapeHTML(prompt)}</li>`).join("")}</ol>
+      <div class="panel-head"><div><h3>自练任务 · ${escapeHTML(lesson.title)}</h3><p>按基础、提升、应用、自评分层完成，建议 20–30 分钟</p></div><span class="badge green">${prompts.length} 项</span></div>
+      <div class="prompt-list enhanced">${prompts.map((prompt, index) => `<div class="prompt-item"><span class="prompt-num">${String(index + 1).padStart(2, "0")}</span><span>${escapeHTML(prompt)}</span></div>`).join("")}</div>
+      <div class="note-box" style="margin-top:16px">完成自练后点击「同步训练」做对应题目，系统会自动归集错题并生成个性化复习。</div>
     `;
   }
   if (ui.courseTab === "extra") {
@@ -566,11 +573,16 @@ function renderCourseTab(lesson) {
   }
   const workshop = currentUnit().workshop;
   return `
-    <div class="panel-head"><div><h3>${escapeHTML(workshop.title)}</h3><p>单元综合任务与自评标准</p></div></div>
+    <div class="panel-head"><div><h3>${escapeHTML(workshop.title)}</h3><p>单元综合任务、成果形式与自评标准</p></div>${workshop.duration ? `<span class="badge blue">${escapeHTML(workshop.duration)}</span>` : ""}</div>
     <div class="grid grid-2">
-      <div><h4 style="margin:0 0 10px;font-size:14px">完成任务</h4><ol class="prompt-list">${workshop.steps.map(step => `<li>${escapeHTML(step)}</li>`).join("")}</ol></div>
-      <div><h4 style="margin:0 0 10px;font-size:14px">自评清单</h4>${workshop.checklist.map(item => `<div class="task-row"><div class="task-check"></div><div class="task-main"><strong style="font-weight:500">${escapeHTML(item)}</strong></div></div>`).join("")}</div>
+      <div><h4 style="margin:0 0 10px;font-size:14px">完成任务（${workshop.steps.length} 步）</h4><ol class="prompt-list">${workshop.steps.map(step => `<li>${escapeHTML(step)}</li>`).join("")}</ol></div>
+      <div><h4 style="margin:0 0 10px;font-size:14px">自评清单（${workshop.checklist.length} 项）</h4>${workshop.checklist.map(item => `<div class="task-row"><div class="task-check"></div><div class="task-main"><strong style="font-weight:500">${escapeHTML(item)}</strong></div></div>`).join("")}</div>
     </div>
+    ${workshop.deliverable || workshop.rubric ? `
+      <div class="grid grid-2" style="margin-top:16px">
+        ${workshop.deliverable ? `<div class="mini-card"><strong>成果形式</strong><p>${escapeHTML(workshop.deliverable)}</p></div>` : ""}
+        ${workshop.rubric ? `<div class="mini-card"><strong>评价权重</strong><p>${escapeHTML(workshop.rubric)}</p></div>` : ""}
+      </div>` : ""}
   `;
 }
 
@@ -896,6 +908,39 @@ function buildReciteItems(subjectId, volumeId = ui.reciteVolume || "all") {
     });
   }
 
+  if (subjectId === "math") {
+    const subject = getSubject("math");
+    subject.units.forEach(unit => {
+      if (!inVolume(unit.volumeId)) return;
+      const unitDeep = deepContent.units[unit.id] || {};
+      const concepts = [...(unitDeep.concepts || [])];
+      const formulas = [...(unitDeep.formulas || [])];
+      unit.lessons.forEach(lesson => {
+        const lessonDeep = deepContent.lessons[lesson.id] || {};
+        (lessonDeep.concepts || []).forEach(item => {
+          if (!concepts.some(c => c.term === item.term)) concepts.push(item);
+        });
+        (lessonDeep.formulas || []).forEach(item => {
+          if (!formulas.some(f => f.name === item.name)) formulas.push(item);
+        });
+      });
+      if (!concepts.length && !formulas.length) return;
+      const cText = concepts.map(item => `【${item.term}】${item.definition}`).join("\n");
+      const fText = formulas.map(item => `【${item.name}】${item.expression}${item.note ? `  — ${item.note}` : ""}`).join("\n");
+      items.push({
+        id: `recite-ma-${unit.id}`,
+        subjectId: "math",
+        title: `${unit.title} · 公式与原理`,
+        kind: "公式与原理",
+        content: `${cText ? "定义与原理\n" + cText : ""}${cText && fText ? "\n\n" : ""}${fText ? "公式与法则\n" + fText : ""}`,
+        translation: "",
+        note: "背诵顺序：定义 → 符号含义 → 适用条件 → 公式变形；默写后对照教材核对，并用 1 道题验证。",
+        lessonId: unit.lessons[0]?.id,
+        unitTitle: unit.title
+      });
+    });
+  }
+
   if (subjectId === "english") {
     const subject = getSubject("english");
     Object.entries(deepContent.units).filter(([id]) => id.startsWith("en-")).forEach(([id, data]) => {
@@ -930,7 +975,7 @@ function renderRecite() {
 
   return `
     <div class="page-head">
-      <div><h1>重难点背诵清单</h1><p>语文古诗文全文与重点语句、英语单词短语与语法要点，集中背诵与打卡。</p></div>
+      <div><h1>重难点背诵清单</h1><p>语文古诗文与重点语句、数学公式与原理、英语单词短语与语法要点，集中背诵与打卡。</p></div>
       <div class="page-actions">
         <button class="btn" data-recite-mark-all>全部标记已背</button>
         <button class="btn" data-recite-reset>重置本科进度</button>
@@ -945,6 +990,7 @@ function renderRecite() {
       <div class="quiz-progress"><span style="width:${percent}%"></span></div>
       <div class="switch-row" style="margin-top:16px">
         <button class="badge ${ui.reciteSubject === "chinese" ? "green" : "gray"}" data-recite-subject="chinese" style="border:0">语文</button>
+        <button class="badge ${ui.reciteSubject === "math" ? "green" : "gray"}" data-recite-subject="math" style="border:0">数学</button>
         <button class="badge ${ui.reciteSubject === "english" ? "green" : "gray"}" data-recite-subject="english" style="border:0">英语</button>
       </div>
       <div class="switch-row">
@@ -954,7 +1000,7 @@ function renderRecite() {
       </div>
     </div>
 
-    <div class="note-box section">${ui.reciteSubject === "chinese" ? "古诗文、文言文保留完整原文和翻译；现代文仅保留重点短句与精读卡，请对照课本背诵教师指定段落。" : "英语按单元集中保留核心单词、常用短语和语法要点；建议在背诵时使用隐藏功能自测。"}</div>
+    <div class="note-box section">${ui.reciteSubject === "chinese" ? "古诗文、文言文保留完整原文和翻译；现代文仅保留重点短句与精读卡，请对照课本背诵教师指定段落。" : ui.reciteSubject === "math" ? "按章节整理必须记忆的定义、原理、公式与法则，含符号含义和适用条件；建议默写后使用隐藏功能自测。" : "英语按单元集中保留核心单词、常用短语和语法要点；建议在背诵时使用隐藏功能自测。"}</div>
 
     <div class="grid grid-2 section">
       ${items.map(item => {
@@ -1047,7 +1093,7 @@ function renderCurriculum() {
     </div>
     <div class="card panel section">
       <div class="panel-head"><div><h3>当前册次 · ${escapeHTML(currentVolume().label)}</h3><p>点击课时可直接进入跟学页面</p></div></div>
-      <div class="flow">
+      <div class="flow arrow-flow">
         <div class="flow-step"><strong>语文</strong><span>${volumeUnits("chinese").length} 单元 · ${allSubjectLessons("chinese").length} 课 · ${allSubjectQuestions("chinese").length} 题</span></div>
         <div class="flow-step"><strong>数学</strong><span>${volumeUnits("math").length} 章 · ${allSubjectLessons("math").length} 课 · ${allSubjectQuestions("math").length} 题</span></div>
         <div class="flow-step"><strong>英语</strong><span>${volumeUnits("english").length} 单元 · ${allSubjectLessons("english").length} 课 · ${allSubjectQuestions("english").length} 题</span></div>
@@ -1095,7 +1141,7 @@ function renderDeploy() {
 
     <div class="card panel section">
       <div class="panel-head"><div><h3>建议路线</h3><p>先试用，再上线，最后做多人系统</p></div></div>
-      <div class="flow">
+      <div class="flow arrow-flow">
         <div class="flow-step"><strong>第一步</strong><span>局域网试用，收集师生反馈</span></div>
         <div class="flow-step"><strong>第二步</strong><span>静态托管，让老师在家也能打开</span></div>
         <div class="flow-step"><strong>第三步</strong><span>接入后端数据库，实现账号和学情同步</span></div>
