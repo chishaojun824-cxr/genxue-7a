@@ -314,9 +314,9 @@ function render() {
   document.getElementById("pageTitle").textContent = title;
   document.getElementById("pageSubtitle").textContent = subtitle;
 
-  document.getElementById("brandMark").textContent = subject.short;
-  document.getElementById("brandMark").style.background = `linear-gradient(145deg, ${subject.themeColor}, #6ea295)`;
-  document.getElementById("brandName").textContent = `跟学${subject.name}`;
+  document.getElementById("brandMark").textContent = "宝";
+  document.getElementById("brandMark").removeAttribute("style");
+  document.getElementById("brandName").textContent = "语数英跟学宝";
   document.getElementById("brandScope").textContent = `${currentVolume().label} · ${subject.edition}`;
 
   const volumeSelect = document.getElementById("volumeSelect");
@@ -329,7 +329,9 @@ function render() {
   const switcher = document.getElementById("subjectSwitch");
   switcher.style.setProperty("--subject-color", subject.themeColor);
   switcher.innerHTML = catalog.subjects.map(item => `
-    <button data-subject="${item.id}" class="${item.id === ui.subjectId ? "active" : ""}">${escapeHTML(item.name)}</button>
+    <button data-subject="${item.id}" class="${item.id === ui.subjectId ? "active" : ""}">
+      <span class="subject-badge" style="background:${item.themeColor}">${escapeHTML(item.short)}</span>${escapeHTML(item.name)}
+    </button>
   `).join("");
 
   document.querySelectorAll("[data-page]").forEach(button => {
@@ -366,7 +368,7 @@ function render() {
 function subjectProgressCard(subject) {
   return `
     <button class="card stat-card" data-subject="${subject.id}" style="width:100%;text-align:left">
-      <div class="stat-icon" style="background:${subject.themeColor}18;color:${subject.themeColor}">${escapeHTML(subject.short)}</div>
+      <div class="stat-icon" style="background:${subject.softColor};color:${subject.themeColor}">${escapeHTML(subject.short)}</div>
       <div class="stat-copy"><span>${escapeHTML(subject.name)}</span><strong>${progressPercent(subject.id)}%</strong><small>${volumeUnits(subject.id).length} 个单元 · ${allSubjectLessons(subject.id).length} 课</small></div>
     </button>
   `;
@@ -989,9 +991,7 @@ function renderRecite() {
       </div>
       <div class="quiz-progress"><span style="width:${percent}%"></span></div>
       <div class="switch-row" style="margin-top:16px">
-        <button class="badge ${ui.reciteSubject === "chinese" ? "green" : "gray"}" data-recite-subject="chinese" style="border:0">语文</button>
-        <button class="badge ${ui.reciteSubject === "math" ? "green" : "gray"}" data-recite-subject="math" style="border:0">数学</button>
-        <button class="badge ${ui.reciteSubject === "english" ? "green" : "gray"}" data-recite-subject="english" style="border:0">英语</button>
+        ${catalog.subjects.map(item => `<button class="badge ${ui.reciteSubject === item.id ? "green" : "gray"}" data-recite-subject="${item.id}" style="border:0;display:inline-flex;align-items:center;gap:6px"><span class="subject-badge" style="background:${item.themeColor}">${escapeHTML(item.short)}</span>${escapeHTML(item.name)}</button>`).join("")}
       </div>
       <div class="switch-row">
         <strong class="small">册别筛选</strong>
@@ -1080,7 +1080,7 @@ function renderCurriculum() {
     <div class="architecture-grid section">
       ${catalog.subjects.map(subject => `
         <button class="card grade-card" data-subject="${subject.id}" style="width:100%;text-align:left;border-color:${subject.id === ui.subjectId ? subject.themeColor : "var(--line)"}">
-          <div style="display:flex;align-items:center;gap:10px"><div class="stat-icon" style="background:${subject.themeColor}18;color:${subject.themeColor}">${escapeHTML(subject.short)}</div><h3 style="margin:0">${escapeHTML(subject.name)} · ${escapeHTML(subject.edition)}</h3></div>
+          <div style="display:flex;align-items:center;gap:10px"><div class="stat-icon" style="background:${subject.softColor};color:${subject.themeColor}">${escapeHTML(subject.short)}</div><h3 style="margin:0">${escapeHTML(subject.name)} · ${escapeHTML(subject.edition)}</h3></div>
           ${catalog.volumes.map(volume => {
             const units = volumeUnits(subject.id, volume.id);
             const lessons = allSubjectLessons(subject.id, volume.id);

@@ -35,9 +35,10 @@ const catalog = {
     {
       id: "chinese",
       name: "语文",
-      short: "语",
+      short: "文",
       edition: "统编版（2024）",
-      themeColor: "#256f63",
+      themeColor: "#f58a3c",
+      softColor: "#fff1e6",
       units: [
         {
           id: "zh-u1",
@@ -143,9 +144,10 @@ const catalog = {
     {
       id: "math",
       name: "数学",
-      short: "数",
+      short: "∑",
       edition: "人教版（2024）",
-      themeColor: "#3569b8",
+      themeColor: "#1aa9c4",
+      softColor: "#e5f7fb",
       units: [
         {
           id: "ma-ch1",
@@ -229,9 +231,10 @@ const catalog = {
     {
       id: "english",
       name: "英语",
-      short: "英",
+      short: "A",
       edition: "人教版（2024）",
-      themeColor: "#d97706",
+      themeColor: "#35c59b",
+      softColor: "#e5f8f2",
       units: [
         {
           id: "en-s1",
