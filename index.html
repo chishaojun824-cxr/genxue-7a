@@ -47,9 +47,9 @@
         </button>
       </nav>
 
-      <div class="sidebar-section-label">教学管理</div>
+      <div class="sidebar-section-label" data-teacher-only>教学管理</div>
       <nav class="side-nav" aria-label="教学管理导航">
-        <button class="nav-item" data-page="teacher">
+        <button class="nav-item" data-page="teacher" data-teacher-only>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
           <span>班级学情</span>
         </button>
@@ -57,7 +57,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h6v14H4zM14 6h6v14h-6z"/><path d="M4 10h6M14 14h6"/></svg>
           <span>教材架构</span>
         </button>
-        <button class="nav-item" data-page="deploy">
+        <button class="nav-item" data-page="deploy" data-teacher-only>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></svg>
           <span>远程访问</span>
         </button>
@@ -65,10 +65,11 @@
 
       <div class="sidebar-footer">
         <div class="version-dot"></div>
-        <div>
+        <div class="sidebar-footer-copy">
           <strong>语数英跟学宝 v1.0</strong>
-          <span>七至九年级全六册 · 语数英</span>
+          <span id="accountRoleLabel">学生账号 · 博学（1）班</span>
         </div>
+        <button class="btn sm" data-logout title="退出当前账号">退出</button>
       </div>
     </aside>
 
@@ -88,9 +89,8 @@
           </label>
           <select class="volume-select" id="volumeSelect" aria-label="册别切换"></select>
           <div class="subject-switch" id="subjectSwitch" role="group" aria-label="学科切换"></div>
-          <div class="role-switch" role="group" aria-label="角色切换">
-            <button class="active" data-role="student">学生端</button>
-            <button data-role="teacher">教师端</button>
+          <div class="role-switch" role="group" aria-label="角色标识" data-teacher-only>
+            <button class="active" data-role="teacher">教师端</button>
           </div>
           <div class="user-chip">
             <div class="user-avatar">迟</div>
@@ -114,7 +114,10 @@
 
   <div id="modalRoot"></div>
   <div id="toastRoot" class="toast-root" aria-live="polite"></div>
+  <div id="authOverlay" class="auth-overlay" role="dialog" aria-modal="true" aria-label="账号登录与注册"></div>
 
+  <script src="auth.js"></script>
+  <script src="cloud-store.js"></script>
   <script src="data.js"></script>
   <script src="vol-init.js"></script>
   <script src="content.js"></script>

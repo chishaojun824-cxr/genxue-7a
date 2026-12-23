@@ -1,9 +1,12 @@
 finalizeCatalog();
 enrichCatalog();
 
-const STORAGE_KEY = "genxue-seven-grade-state-v3";
+const currentAccount = Auth.current();
+if (!currentAccount) renderAuthGate();
+const STORAGE_KEY = Auth.stateKey(currentAccount ? currentAccount.id : "guest");
 
 let state = loadState();
+if (currentAccount) state.role = currentAccount.role === "teacher" ? "teacher" : "student";
 let ui = {
   page: "dashboard",
   previousPage: "dashboard",
@@ -26,7 +29,15 @@ ui.lessonId = initialSubject.units[0].lessons[0].id;
 
 function loadState() {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    let saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved && currentAccount) {
+      const legacy = localStorage.getItem("genxue-seven-grade-state-v3");
+      if (legacy) {
+        saved = legacy;
+        localStorage.setItem(STORAGE_KEY, legacy);
+        localStorage.removeItem("genxue-seven-grade-state-v3");
+      }
+    }
     if (!saved) return JSON.parse(JSON.stringify(seedState));
     const parsed = JSON.parse(saved);
     const merged = {
@@ -240,6 +251,10 @@ function toast(message) {
 }
 
 function navigate(page) {
+  if (!Auth.canAccessPage(page)) {
+    toast("当前为学生账号，无权访问教师端信息");
+    return;
+  }
   ui.page = page;
   ui.previousPage = page === "search" ? ui.previousPage : page;
   ui.quiz = null;
@@ -340,13 +355,24 @@ function render() {
   document.querySelectorAll("[data-role]").forEach(button => {
     button.classList.toggle("active", button.dataset.role === state.role);
   });
+  document.querySelectorAll("[data-teacher-only]").forEach(element => {
+    element.style.display = Auth.isTeacher() ? "" : "none";
+  });
+  const roleLabel = document.getElementById("accountRoleLabel");
+  if (roleLabel) {
+    roleLabel.textContent = Auth.isTeacher()
+      ? `教师账号 · ${subject.name}教研组`
+      : `学生账号 · ${(currentAccount && currentAccount.className) || "博学（1）班"}`;
+  }
 
   const avatar = document.querySelector(".user-avatar");
   const metaName = document.querySelector(".user-meta strong");
   const metaClass = document.querySelector(".user-meta span");
-  if (avatar) avatar.textContent = "迟";
-  if (metaName) metaName.textContent = state.role === "teacher" ? "迟绍君" : "迟歆芮";
-  if (metaClass) metaClass.textContent = state.role === "teacher" ? `${subject.name}教研组` : "博学（1）班";
+  const displayName = (currentAccount && currentAccount.displayName) || "迟歆芮";
+  const displayClass = (currentAccount && currentAccount.className) || "博学（1）班";
+  if (avatar) avatar.textContent = displayName.slice(0, 1);
+  if (metaName) metaName.textContent = displayName;
+  if (metaClass) metaClass.textContent = Auth.isTeacher() ? `${subject.name}教研组` : displayClass;
 
   const content = document.getElementById("content");
   const renderers = {
@@ -1245,6 +1271,12 @@ function retryWrongQuestions() {
 document.addEventListener("click", event => {
   const target = event.target;
 
+  if (target.closest("[data-logout]")) {
+    Auth.logout();
+    location.reload();
+    return;
+  }
+
   const close = target.closest("[data-close-modal]");
   if (close) {
     if (close.classList.contains("modal-backdrop") && target !== close) return;
@@ -1272,10 +1304,7 @@ document.addEventListener("click", event => {
 
   const roleButton = target.closest("[data-role]");
   if (roleButton) {
-    state.role = roleButton.dataset.role;
-    saveState();
-    navigate(state.role === "teacher" ? "teacher" : "dashboard");
-    toast(state.role === "teacher" ? "已切换到教师端" : "已切换到学生端");
+    toast("身份由注册账号决定，如需切换请退出后登录对应账号");
     return;
   }
 
@@ -1449,6 +1478,7 @@ document.addEventListener("click", event => {
   }
 
   if (target.closest("[data-open-assign]")) {
+    if (!Auth.isTeacher()) { toast("仅教师账号可布置任务"); return; }
     openAssignModal();
     return;
   }
