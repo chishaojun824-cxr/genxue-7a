@@ -1,4 +1,5 @@
 finalizeCatalog();
+registerMinorData();
 enrichCatalog();
 
 let currentAccount = null;
@@ -251,11 +252,11 @@ function getPageMeta(page) {
     training: ["同步训练", `${subject.name}分层练习 · 自动批改`],
     tasks: ["班级任务", `${subject.name} · 老师布置的学习任务`],
     wrong: ["错题本", `${subject.name} · 按知识点归集`],
-    recite: ["背诵清单", "语文古诗文 · 数学公式原理 · 英语单词短语"],
+    recite: ["背诵清单", "语数英重难点 · 小四门知识清单与答题模板"],
     teacher: ["班级学情", `${subject.name}教研组 · 任务与薄弱点`],
-    curriculum: ["教材架构", "七至九年级全六册 · 语文 / 数学 / 英语"],
+    curriculum: ["教材架构", "七至九年级全六册 · 语数英 + 小四门"],
     deploy: ["远程访问", "从本机预览到多人在线的部署路径"],
-    search: ["搜索结果", "三科课文、知识点与练习"]
+    search: ["搜索结果", "七科课文、知识点与练习"]
   };
   return map[page] || map.dashboard;
 }
@@ -476,8 +477,8 @@ function renderDashboard() {
     </section>
 
     <section class="section">
-      <div class="section-title"><h2>三科学习进度</h2><span>点击卡片切换学科</span></div>
-      <div class="grid grid-3">${catalog.subjects.map(subjectProgressCard).join("")}</div>
+      <div class="section-title"><h2>七科学习进度</h2><span>点击卡片切换学科</span></div>
+      <div class="grid grid-4">${catalog.subjects.map(subjectProgressCard).join("")}</div>
     </section>
 
     <section class="grid grid-2 section">
@@ -650,7 +651,7 @@ function renderCourseTab(lesson) {
 function renderDeepContent(lesson) {
   const deep = getDeepContent(lesson.id, currentUnit().id);
   const subject = currentSubject();
-  const hasContent = deep.concepts.length || deep.formulas.length || deep.examples.length || deep.vocabulary.length || deep.phrases.length || deep.grammar.length || deep.source || deep.study.length;
+  const hasContent = deep.concepts.length || deep.formulas.length || deep.examples.length || deep.vocabulary.length || deep.phrases.length || deep.grammar.length || deep.source || deep.study.length || (deep.confusions || []).length || (deep.tables || []).length || (deep.template || []).length;
 
   if (!hasContent) {
     return `<div class="empty">本科深度内容正在整理中。当前可先看“重难点精讲”和“自练任务”。</div>`;
@@ -700,11 +701,27 @@ function renderDeepContent(lesson) {
       ${deep.grammar.map(item => `<div class="grammar-card"><strong>${escapeHTML(item.title)}</strong><p>${escapeHTML(item.rule)}</p><div class="answer-line">例：${escapeHTML(item.example)}</div></div>`).join("")}
     </div>` : "";
 
+  const minorHTML = [
+    (deep.confusions || []).length ? `
+      <div class="deep-section"><h4>易混概念辨析</h4><div class="grid grid-2">
+        ${deep.confusions.map(item => `<div class="mini-card"><strong>${escapeHTML(item.pair)}</strong><p>${escapeHTML(item.difference)}</p></div>`).join("")}
+      </div></div>` : "",
+    (deep.tables || []).length ? `
+      <div class="deep-section"><h4>专题对照表</h4>
+        ${deep.tables.map(item => `<div class="mini-card"><strong>${escapeHTML(item.title)}</strong><div class="table-wrap"><table><thead><tr>${item.headers.map(h => `<th>${escapeHTML(h)}</th>`).join("")}</tr></thead><tbody>${item.rows.map(row => `<tr>${row.map(cell => `<td>${escapeHTML(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`).join("")}
+      </div>` : "",
+    (deep.template || []).length ? `
+      <div class="deep-section"><h4>答题模板</h4>
+        ${deep.template.map(item => `<div class="grammar-card"><strong>${escapeHTML(item.title)}</strong><ol>${item.steps.map(step => `<li>${escapeHTML(step)}</li>`).join("")}</ol></div>`).join("")}
+      </div>` : ""
+  ].join("");
+
   return `
     <div class="panel-head"><div><h3>深度内容 · ${escapeHTML(lesson.title)}</h3><p>${escapeHTML(subject.name)} · 可对照教材直接学习</p></div></div>
     ${subject.id === "chinese" ? sourceHTML + studyHTML + conceptsHTML : ""}
     ${subject.id === "math" ? conceptsHTML + formulasHTML + examplesHTML : ""}
     ${subject.id === "english" ? vocabHTML + phrasesHTML + grammarHTML + conceptsHTML : ""}
+    ${MINOR_SUBJECT_IDS.includes(subject.id) ? conceptsHTML + minorHTML : ""}
   `;
 }
 
@@ -1024,6 +1041,37 @@ function buildReciteItems(subjectId, volumeId = ui.reciteVolume || "all") {
     });
   }
 
+  if (["morality", "history", "geography", "biology"].includes(subjectId)) {
+    const subject = getSubject(subjectId);
+    const theme = typeof MINOR_THEME !== "undefined" ? MINOR_THEME[subjectId] : null;
+    subject.units.forEach(unit => {
+      if (!inVolume(unit.volumeId)) return;
+      const deep = deepContent.units[unit.id] || {};
+      const list = (deep.concepts || []).map((c, i) => `${i + 1}. 【${c.term}】${c.definition}`).join("\n");
+      const confuse = (deep.confusions || []).map(c => `【${c.pair}】${c.difference}`).join("\n");
+      const tables = (deep.tables || []).map(t => `【${t.title}】\n${[t.headers.join(" | ")].concat(t.rows.map(r => r.join(" | "))).join("\n")}`).join("\n\n");
+      const templates = (deep.template || []).map(t => `【${t.title}】\n${t.steps.join("\n")}`).join("\n\n");
+      const content = [
+        list ? "核心知识清单\n" + list : "",
+        confuse ? "易混概念辨析\n" + confuse : "",
+        tables ? "专题对照\n" + tables : "",
+        templates ? "答题模板\n" + templates : ""
+      ].filter(Boolean).join("\n\n");
+      if (!content) return;
+      items.push({
+        id: `recite-${unit.id}`,
+        subjectId,
+        title: `${unit.title} · 考点清单`,
+        kind: theme ? `${theme.name}考点` : "知识清单",
+        content,
+        translation: "",
+        note: theme ? theme.tip : "对照知识清单默写自测，再用隐藏功能检查易混概念。",
+        lessonId: unit.lessons[0]?.id,
+        unitTitle: unit.title
+      });
+    });
+  }
+
   return items;
 }
 
@@ -1036,7 +1084,7 @@ function renderRecite() {
 
   return `
     <div class="page-head">
-      <div><h1>重难点背诵清单</h1><p>语文古诗文与重点语句、数学公式与原理、英语单词短语与语法要点，集中背诵与打卡。</p></div>
+      <div><h1>重难点背诵清单</h1><p>语数英重难点与小四门知识清单、易混辨析、专题对照和答题模板，集中背诵与打卡。</p></div>
       <div class="page-actions">
         <button class="btn" data-recite-mark-all>全部标记已背</button>
         <button class="btn" data-recite-reset>重置本科进度</button>
@@ -1059,7 +1107,7 @@ function renderRecite() {
       </div>
     </div>
 
-    <div class="note-box section">${ui.reciteSubject === "chinese" ? "古诗文、文言文保留完整原文和翻译；现代文仅保留重点短句与精读卡，请对照课本背诵教师指定段落。" : ui.reciteSubject === "math" ? "按章节整理必须记忆的定义、原理、公式与法则，含符号含义和适用条件；建议默写后使用隐藏功能自测。" : "英语按单元集中保留核心单词、常用短语和语法要点；建议在背诵时使用隐藏功能自测。"}</div>
+    <div class="note-box section">${ui.reciteSubject === "chinese" ? "古诗文、文言文保留完整原文和翻译；现代文仅保留重点短句与精读卡，请对照课本背诵教师指定段落。" : ui.reciteSubject === "math" ? "按章节整理必须记忆的定义、原理、公式与法则，含符号含义和适用条件；建议默写后使用隐藏功能自测。" : ui.reciteSubject === "english" ? "英语按单元集中保留核心单词、常用短语和语法要点；建议在背诵时使用隐藏功能自测。" : (typeof MINOR_THEME !== "undefined" && MINOR_THEME[ui.reciteSubject] ? MINOR_THEME[ui.reciteSubject].tip : "按单元整理核心知识清单、易混辨析与专题模板，建议配合隐藏功能默写自测。")}</div>
 
     <div class="grid grid-2 section">
       ${items.map(item => {
@@ -1137,7 +1185,7 @@ function renderTeacher() {
 function renderCurriculum() {
   const totalLessons = catalog.subjects.reduce((sum, subject) => sum + allSubjectLessons(subject.id).length, 0);
   return `
-    <div class="page-head"><div><h1>七至九年级教材架构</h1><p>三科共用“年级 → 册次 → 单元 → 内容 → 知识点 → 题目”的数据模型，支持六册自由切换。</p></div><button class="btn primary" data-page="course">查看当前学科</button></div>
+    <div class="page-head"><div><h1>七至九年级教材架构</h1><p>七科共用“年级 → 册次 → 单元 → 内容 → 知识点 → 题目”的数据模型，支持六册自由切换。</p></div><button class="btn primary" data-page="course">查看当前学科</button></div>
     <div class="note-box">${escapeHTML(catalog.meta.editionNote)} ${escapeHTML(catalog.meta.copyrightNote)}</div>
     <div class="grid grid-4 section">
       <div class="card stat-card"><div class="stat-icon"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/></svg></div><div class="stat-copy"><span>覆盖册次</span><strong>${catalog.volumes.length} 册</strong><small>七至九年级上下册</small></div></div>

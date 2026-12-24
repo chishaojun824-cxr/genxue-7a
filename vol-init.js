@@ -131,8 +131,8 @@ function finalizeCatalog() {
 
   catalog.meta.grade = "七至九年级";
   catalog.meta.volume = "全六册";
-  catalog.meta.scopeNote = "七年级上下册 · 八年级上下册 · 九年级上下册 · 语文 / 数学 / 英语";
-  catalog.meta.editionNote = "语文依据统编版（2024年审定及后续修订）目录；数学、英语依据人教版（2024年审定及后续修订）目录。九年级下册按2027春新教材目录编排。";
-  catalog.meta.copyrightNote = "系统收录目录、公版古诗文原文与翻译、原创讲解、概念公式、单词短语与原创训练题；仍受版权保护的现代文与译本仅提供短句精读卡，不收录整篇原文。";
+  catalog.meta.scopeNote = "七年级上下册 · 八年级上下册 · 九年级上下册 · 语文 / 数学 / 英语 / 道德与法治 / 历史 / 地理 / 生物";
+  catalog.meta.editionNote = "语文、道德与法治、历史依据统编版目录；数学、英语、地理、生物依据人教版目录。九年级下册按2027春新教材目录编排。";
+  catalog.meta.copyrightNote = "系统收录目录、公版古诗文原文与翻译、原创讲解、概念公式、单词短语、小四门知识清单与原创训练题；仍受版权保护的现代文与译本仅提供短句精读卡，不收录整篇原文。";
   catalog.meta.version = "v1.0";
 }
