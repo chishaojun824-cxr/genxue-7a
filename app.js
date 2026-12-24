@@ -1,17 +1,26 @@
 finalizeCatalog();
 enrichCatalog();
 
-const currentAccount = Auth.current();
-if (!currentAccount) renderAuthGate();
-const STORAGE_KEY = Auth.stateKey(currentAccount ? currentAccount.id : "guest");
+let currentAccount = null;
+let STORAGE_KEY = Auth.stateKey("offline");
+let cloudSyncEnabled = false;
+let classOverview = null;
+let classOverviewError = "";
 
-let state = loadState();
-if (currentAccount) state.role = currentAccount.role === "teacher" ? "teacher" : "student";
+const SYNC_PREF_KEY = "genxue-sync-enabled";
+function getSyncPreference() {
+  return localStorage.getItem(SYNC_PREF_KEY) !== "0";
+}
+function setSyncPreference(enabled) {
+  localStorage.setItem(SYNC_PREF_KEY, enabled ? "1" : "0");
+}
+
+let state = JSON.parse(JSON.stringify(seedState));
 let ui = {
   page: "dashboard",
   previousPage: "dashboard",
-  subjectId: state.subjectId || "chinese",
-  volumeId: state.volumeId || "7a",
+  subjectId: "chinese",
+  volumeId: "7a",
   unitId: null,
   lessonId: null,
   courseTab: "structure",
@@ -23,19 +32,28 @@ let ui = {
   reciteHidden: {}
 };
 
-const initialSubject = getSubject(ui.subjectId);
-ui.unitId = initialSubject.units[0].id;
-ui.lessonId = initialSubject.units[0].lessons[0].id;
+function initUIFromState() {
+  const initialSubject = getSubject(ui.subjectId);
+  ui.unitId = initialSubject.units[0].id;
+  ui.lessonId = initialSubject.units[0].lessons[0].id;
+}
 
 function loadState() {
   try {
     let saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved && currentAccount) {
-      const legacy = localStorage.getItem("genxue-seven-grade-state-v3");
-      if (legacy) {
-        saved = legacy;
-        localStorage.setItem(STORAGE_KEY, legacy);
-        localStorage.removeItem("genxue-seven-grade-state-v3");
+    if (!saved) {
+      // 迁移旧版本机或游客进度，避免切换离线模式后丢失记录
+      const legacyKeys = currentAccount
+        ? ["genxue-seven-grade-state-v3"]
+        : ["genxue-cloud-state-v1:guest", "genxue-seven-grade-state-v3"];
+      for (const key of legacyKeys) {
+        const legacy = localStorage.getItem(key);
+        if (legacy) {
+          saved = legacy;
+          localStorage.setItem(STORAGE_KEY, legacy);
+          if (key !== "genxue-cloud-state-v1:guest") localStorage.removeItem(key);
+          break;
+        }
       }
     }
     if (!saved) return JSON.parse(JSON.stringify(seedState));
@@ -58,6 +76,7 @@ function loadState() {
 
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  if (currentAccount && cloudSyncEnabled) CloudStore.schedulePush(state);
 }
 
 function escapeHTML(value) {
@@ -263,6 +282,7 @@ function navigate(page) {
   if (input) input.value = "";
   closeSidebar();
   render();
+  if (page === "teacher" && Auth.isTeacher()) refreshClassOverview();
 }
 
 function closeSidebar() {
@@ -359,20 +379,33 @@ function render() {
     element.style.display = Auth.isTeacher() ? "" : "none";
   });
   const roleLabel = document.getElementById("accountRoleLabel");
+  const offlineProfile = Auth.getOfflineProfile();
+  const displayName = (currentAccount && currentAccount.displayName) || offlineProfile.displayName;
+  const displayClass = (currentAccount && currentAccount.className) || offlineProfile.className;
   if (roleLabel) {
     roleLabel.textContent = Auth.isTeacher()
       ? `教师账号 · ${subject.name}教研组`
-      : `学生账号 · ${(currentAccount && currentAccount.className) || "博学（1）班"}`;
+      : currentAccount
+        ? `云端学生 · ${displayClass}`
+        : `离线体验 · ${displayClass}`;
   }
 
   const avatar = document.querySelector(".user-avatar");
   const metaName = document.querySelector(".user-meta strong");
   const metaClass = document.querySelector(".user-meta span");
-  const displayName = (currentAccount && currentAccount.displayName) || "迟歆芮";
-  const displayClass = (currentAccount && currentAccount.className) || "博学（1）班";
   if (avatar) avatar.textContent = displayName.slice(0, 1);
   if (metaName) metaName.textContent = displayName;
   if (metaClass) metaClass.textContent = Auth.isTeacher() ? `${subject.name}教研组` : displayClass;
+
+  const accountBtn = document.getElementById("accountBtn");
+  if (accountBtn) {
+    accountBtn.textContent = currentAccount ? `${displayName} · 已登录` : "离线体验 · 登录";
+    accountBtn.classList.toggle("connected", Boolean(currentAccount));
+  }
+  const footerLoginBtn = document.getElementById("footerLoginBtn");
+  const footerLogoutBtn = document.getElementById("footerLogoutBtn");
+  if (footerLoginBtn) footerLoginBtn.style.display = currentAccount ? "none" : "";
+  if (footerLogoutBtn) footerLogoutBtn.style.display = currentAccount ? "" : "none";
 
   const content = document.getElementById("content");
   const renderers = {
@@ -1053,25 +1086,34 @@ function renderRecite() {
   `;
 }
 
+async function refreshClassOverview() {
+  if (!CloudStore.isCloud() || !Auth.isTeacher()) return;
+  const result = await CloudStore.fetchClassOverview();
+  if (result.error) classOverviewError = result.error.message;
+  else { classOverview = result.data; classOverviewError = ""; }
+  if (ui.page === "teacher") render();
+}
+
 function renderTeacher() {
   const subject = currentSubject();
   const tasks = state.assignedTasks.filter(task => task.subjectId === ui.subjectId);
-  const studentCount = state.students.length;
-  const avgProgress = studentCount ? Math.round(state.students.reduce((sum, student) => sum + student.progress, 0) / studentCount) : 0;
-  const avgAccuracy = studentCount ? Math.round(state.students.reduce((sum, student) => sum + student.accuracy, 0) / studentCount) : 0;
   const pending = tasks.filter(task => state.taskStatuses[task.id] !== "completed").length;
+  const overview = classOverview;
+  const className = (currentAccount && currentAccount.className) || "博学（1）班";
+  const studentCount = overview ? overview.studentCount : 0;
   return `
-    <div class="page-head"><div><h1>${escapeHTML(subject.name)}班级学情总览</h1><p>当前学生名单为空；导入名单后，学生端练习结果会进入同一套统计口径。</p></div><div class="page-actions"><button class="btn primary" data-open-assign>布置新任务</button></div></div>
+    <div class="page-head"><div><h1>${escapeHTML(subject.name)}班级学情总览</h1><p>${escapeHTML(className)} · 学员首次登录并完善资料后，学习进度自动汇总到这里（只读）。</p></div><div class="page-actions"><button class="btn" data-refresh-class>刷新学情</button><button class="btn primary" data-open-assign>布置新任务</button></div></div>
     <div class="grid grid-4">
-      <div class="card stat-card"><div class="stat-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></div><div class="stat-copy"><span>学生人数</span><strong>${studentCount}</strong><small>待导入学生名单</small></div></div>
-      <div class="card stat-card"><div class="stat-icon blue"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></div><div class="stat-copy"><span>平均完成率</span><strong>${studentCount ? avgProgress + "%" : "—"}</strong><small>导入学生后显示</small></div></div>
-      <div class="card stat-card"><div class="stat-icon orange"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div><div class="stat-copy"><span>平均正确率</span><strong>${studentCount ? avgAccuracy + "%" : "—"}</strong><small>导入学生后显示</small></div></div>
+      <div class="card stat-card"><div class="stat-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></div><div class="stat-copy"><span>学生人数</span><strong>${overview ? studentCount : "—"}</strong><small>${escapeHTML(className)}</small></div></div>
+      <div class="card stat-card"><div class="stat-icon blue"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></div><div class="stat-copy"><span>平均完成率</span><strong>${overview && studentCount ? overview.avgLessonPercent + "%" : "—"}</strong><small>全册课程进度</small></div></div>
+      <div class="card stat-card"><div class="stat-icon orange"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div><div class="stat-copy"><span>平均正确率</span><strong>${overview && studentCount ? overview.avgAccuracy + "%" : "—"}</strong><small>同步训练统计</small></div></div>
       <div class="card stat-card"><div class="stat-icon red"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/></svg></div><div class="stat-copy"><span>待跟进任务</span><strong>${pending}</strong><small>本科目未闭合</small></div></div>
     </div>
     <div class="grid grid-2 section">
       <div class="card panel">
-        <div class="panel-head"><div><h3>学生进度</h3><p>当前暂无学生数据，导入名单后显示</p></div><span class="badge gray">待导入</span></div>
-        ${studentCount ? `<div class="table-wrap"><table><thead><tr><th>学生</th><th>班级</th><th>完成率</th><th>正确率</th><th>薄弱点</th></tr></thead><tbody>${state.students.map(student => `<tr><td><strong>${escapeHTML(student.name)}</strong></td><td>${escapeHTML(student.className)}</td><td><span class="mini-bar"><span style="width:${student.progress}%"></span></span>${student.progress}%</td><td>${student.accuracy}%</td><td><span class="badge orange">${escapeHTML(student.weak)}</span></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">暂无学生进度数据</div>`}
+        <div class="panel-head"><div><h3>学生进度</h3><p>云端只读数据，按班级与账号自动隔离</p></div><span class="badge ${overview ? "green" : "gray"}">${overview ? "已同步" : "加载中"}</span></div>
+        ${classOverviewError ? `<div class="auth-error">${escapeHTML(classOverviewError)}</div>` : ""}
+        ${!overview ? `<div class="empty">正在加载云端班级学情…</div>` : studentCount ? `<div class="table-wrap"><table><thead><tr><th>学生</th><th>班级</th><th>课程进度</th><th>正确率</th><th>待复习错题</th><th>更新时间</th></tr></thead><tbody>${overview.students.map(student => `<tr><td><strong>${escapeHTML(student.name)}</strong></td><td>${escapeHTML(student.className)}</td><td><span class="mini-bar"><span style="width:${student.lessonPercent}%"></span></span>${student.lessonPercent}%</td><td>${student.accuracy}%</td><td><span class="badge ${student.wrongCount ? "orange" : "green"}">${student.wrongCount}</span></td><td>${escapeHTML(student.updatedAt || "—")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">${escapeHTML(className)} 暂无已登录学生，学生登录并完善资料后会出现在这里</div>`}
       </div>
       <div class="card panel">
         <div class="panel-head"><div><h3>任务完成情况</h3><p>任务发布后自动同步学生端</p></div></div>
@@ -1273,7 +1315,11 @@ document.addEventListener("click", event => {
 
   if (target.closest("[data-logout]")) {
     Auth.logout();
-    location.reload();
+    return;
+  }
+
+  if (target.closest("[data-refresh-class]")) {
+    refreshClassOverview();
     return;
   }
 
@@ -1531,4 +1577,124 @@ document.addEventListener("keydown", event => {
   }
 });
 
-render();
+function legacyLocalState() {
+  try {
+    const raw = localStorage.getItem("genxue-accounts-v1");
+    const accounts = raw ? JSON.parse(raw) : [];
+    const demo = (Array.isArray(accounts) ? accounts : []).find(item => item.displayName === "迟歆芮") || (Array.isArray(accounts) ? accounts[0] : null);
+    if (!demo) return null;
+    const saved = localStorage.getItem(Auth.stateKey(demo.id));
+    return saved ? JSON.parse(saved) : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function startOfflineMode() {
+  currentAccount = null;
+  Auth.setActiveAccount(null);
+  CloudStore.setActiveProfile(null);
+  cloudSyncEnabled = false;
+  STORAGE_KEY = Auth.stateKey("offline");
+  state = loadState();
+  state.role = "student";
+  ui.subjectId = state.subjectId || "chinese";
+  ui.volumeId = state.volumeId || "7a";
+  initUIFromState();
+  render();
+}
+
+async function activateCloudAccount(userId, profileOverride) {
+  const profileResult = profileOverride
+    ? { data: profileOverride, error: null }
+    : await CloudStore.readProfile();
+  if (profileResult.error) return { error: profileResult.error };
+  const profile = profileResult.data;
+  if (!profile || !profile.displayName) {
+    startOfflineMode();
+    Auth.openModal({ needProfile: true });
+    return { error: null, needProfile: true };
+  }
+
+  currentAccount = { ...profile, id: userId || profile.id };
+  Auth.setActiveAccount(currentAccount);
+  CloudStore.setActiveProfile(profile);
+  STORAGE_KEY = Auth.stateKey(currentAccount.id);
+
+  const local = loadState();
+  const remoteResult = await CloudStore.readProgress();
+  if (remoteResult.error) {
+    state = local;
+    cloudSyncEnabled = false;
+    toast(`云端进度读取失败：${remoteResult.error.message}（当前显示本机记录）`);
+  } else {
+    let base = local;
+    if (!remoteResult.data || !remoteResult.data.state) {
+      const legacy = legacyLocalState();
+      if (legacy) base = CloudStore.mergeState(base, { state: legacy });
+    }
+    state = CloudStore.mergeState(base, remoteResult.data);
+    cloudSyncEnabled = getSyncPreference();
+  }
+
+  state.role = profile.role;
+  ui.subjectId = state.subjectId || "chinese";
+  ui.volumeId = state.volumeId || "7a";
+  initUIFromState();
+  saveState();
+  render();
+  return { data: profile, error: null };
+}
+
+Auth.configure({
+  getSyncEnabled: () => cloudSyncEnabled,
+  getLastSync: () => CloudStore.getLastSync(),
+  onToggleSync: async enabled => {
+    setSyncPreference(enabled);
+    cloudSyncEnabled = Boolean(enabled && currentAccount && CloudStore.isCloud());
+    if (cloudSyncEnabled) {
+      await CloudStore.syncNow(state, currentAccount);
+      toast("云端自动同步已开启");
+    } else {
+      toast("云端自动同步已关闭，进度保存在本机");
+    }
+  },
+  onSyncNow: async () => {
+    if (!currentAccount || !CloudStore.isCloud()) {
+      return { error: new Error("当前为离线模式，请先登录或开启云同步") };
+    }
+    return CloudStore.syncNow(state, currentAccount);
+  },
+  onEnterOffline: async () => {
+    await CloudStore.signOut();
+    startOfflineMode();
+    toast("已切换为离线模式体验，进度保存在本机");
+  },
+  onOfflineProfileSaved: () => render(),
+  onAuthenticated: async userId => {
+    const result = await activateCloudAccount(userId);
+    if (!result.error && !result.needProfile) {
+      toast(`已登录：${currentAccount.displayName}`);
+    }
+    return result;
+  },
+  onSaveProfile: async payload => {
+    const result = await Auth.saveProfile(payload);
+    if (result.error) return result;
+    await activateCloudAccount(result.data.id, result.data);
+    toast(`注册完成，欢迎 ${result.data.displayName}`);
+    return result;
+  }
+});
+
+async function boot() {
+  // 默认直接进入离线体验，不强制登录，全部课程与本机进度立即可用
+  startOfflineMode();
+  CloudStore.init();
+  if (!CloudStore.isCloud()) return;
+  const sessionResult = await CloudStore.restoreSession();
+  if (sessionResult.error || !sessionResult.data || !sessionResult.data.user) return;
+  await activateCloudAccount(sessionResult.data.user.id);
+}
+
+boot();

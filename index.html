@@ -69,7 +69,8 @@
           <strong>语数英跟学宝 v1.0</strong>
           <span id="accountRoleLabel">学生账号 · 博学（1）班</span>
         </div>
-        <button class="btn sm" data-logout title="退出当前账号">退出</button>
+        <button class="btn sm" id="footerLoginBtn" data-open-account title="登录或注册账号">登录</button>
+        <button class="btn sm" id="footerLogoutBtn" data-logout title="退出当前账号" style="display:none">退出</button>
       </div>
     </aside>
 
@@ -92,7 +93,9 @@
           <div class="role-switch" role="group" aria-label="角色标识" data-teacher-only>
             <button class="active" data-role="teacher">教师端</button>
           </div>
-          <div class="user-chip">
+          <button class="btn sm account-entry" id="accountBtn" data-open-account>离线体验 · 登录</button>
+          <button class="btn sm account-entry" id="syncBtn" data-open-account="sync">云端同步</button>
+          <div class="user-chip" data-open-account title="点击登录或管理账号">
             <div class="user-avatar">迟</div>
             <div class="user-meta"><strong>迟歆芮</strong><span>博学（1）班</span></div>
           </div>
@@ -116,6 +119,8 @@
   <div id="toastRoot" class="toast-root" aria-live="polite"></div>
   <div id="authOverlay" class="auth-overlay" role="dialog" aria-modal="true" aria-label="账号登录与注册"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+  <script src="cloud-config.js"></script>
   <script src="auth.js"></script>
   <script src="cloud-store.js"></script>
   <script src="data.js"></script>
