@@ -196,6 +196,8 @@ const CloudStore = (() => {
       displayName: row.display_name || "",
       className: row.class_name || DEFAULT_CLASS_NAME,
       subject: row.subject || "",
+      phone: row.phone || "",
+      wechatBound: Boolean(row.wechat_bound),
       updatedAt: row.updated_at || ""
     };
   }
@@ -205,7 +207,7 @@ const CloudStore = (() => {
     if (session.error || !session.data) return { data: null, error: new Error("请先登录") };
     const { data, error } = await cloud.database
       .from(PROFILES_TABLE)
-      .select("owner_id, role, display_name, class_name, subject, updated_at")
+      .select("owner_id, role, display_name, class_name, subject, phone, wechat_bound, updated_at")
       .maybeSingle();
     if (error) return { data: null, error: new Error(formatError(error)) };
     return { data: normalizeProfile(data), error: null };
@@ -227,12 +229,19 @@ const CloudStore = (() => {
       return { data: null, error: new Error("教师邀请码不正确，请联系年级组获取") };
     }
 
+    const phone = String(payload.phone || "").replace(/[\s-]/g, "").replace(/^\+?86/, "");
+    if (phone && !/^1\d{10}$/.test(phone)) {
+      return { data: null, error: new Error("请输入有效的 11 位手机号") };
+    }
+
     const now = new Date().toISOString();
     const row = {
       role,
       display_name: displayName,
       class_name: className,
       subject: "",
+      phone: phone || null,
+      wechat_bound: Boolean(payload.wechatBound),
       updated_at: now
     };
     const { error } = await cloud.database.from(PROFILES_TABLE).upsert(row, { onConflict: "owner_id" });
@@ -251,10 +260,39 @@ const CloudStore = (() => {
       displayName,
       className,
       subject: "",
+      phone: phone || "",
+      wechatBound: Boolean(payload.wechatBound),
       updatedAt: now
     };
     setActiveProfile(profile);
     return { data: profile, error: null };
+  }
+
+  async function bindPhone(phone) {
+    const existing = await readProfile();
+    if (existing.error || !existing.data || !existing.data.displayName) {
+      return { data: null, error: new Error("请先完善姓名与班级资料") };
+    }
+    const digits = String(phone || "").replace(/[\s-]/g, "").replace(/^\+?86/, "");
+    if (!/^1\d{10}$/.test(digits)) return { data: null, error: new Error("请输入有效的 11 位手机号") };
+    const { error } = await cloud.database
+      .from(PROFILES_TABLE)
+      .upsert({ phone: digits, updated_at: new Date().toISOString() }, { onConflict: "owner_id" });
+    if (error) return { data: null, error: new Error(formatError(error)) };
+    const updated = await readProfile();
+    if (updated.data) setActiveProfile(updated.data);
+    return updated;
+  }
+
+  async function markWechatBound() {
+    const existing = await readProfile();
+    if (existing.error || !existing.data || !existing.data.displayName) {
+      return { error: new Error("请先完善姓名与班级资料") };
+    }
+    const { error } = await cloud.database
+      .from(PROFILES_TABLE)
+      .upsert({ wechat_bound: true, updated_at: new Date().toISOString() }, { onConflict: "owner_id" });
+    return { error: error ? new Error(formatError(error)) : null };
   }
 
   async function readProgress() {
@@ -433,6 +471,8 @@ const CloudStore = (() => {
     restoreSession,
     signInWithOAuth,
     signInWithPassword,
+    bindPhone,
+    markWechatBound,
     startRegister,
     completeRegister,
     syncNow,

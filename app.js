@@ -1604,16 +1604,23 @@ function startOfflineMode() {
   render();
 }
 
-async function activateCloudAccount(userId, profileOverride) {
-  const profileResult = profileOverride
+let wechatCallbackFlag = false;
+
+async function activateCloudAccount(userId, profileOverride, fromWechat = false) {
+  let profileResult = profileOverride
     ? { data: profileOverride, error: null }
     : await CloudStore.readProfile();
   if (profileResult.error) return { error: profileResult.error };
-  const profile = profileResult.data;
+  let profile = profileResult.data;
   if (!profile || !profile.displayName) {
     startOfflineMode();
     Auth.openModal({ needProfile: true });
     return { error: null, needProfile: true };
+  }
+  if ((fromWechat || wechatCallbackFlag) && !profile.wechatBound) {
+    await CloudStore.markWechatBound();
+    profileResult = await CloudStore.readProfile();
+    if (!profileResult.error && profileResult.data) profile = profileResult.data;
   }
 
   currentAccount = { ...profile, id: userId || profile.id };
@@ -1649,6 +1656,14 @@ async function activateCloudAccount(userId, profileOverride) {
 Auth.configure({
   getSyncEnabled: () => cloudSyncEnabled,
   getLastSync: () => CloudStore.getLastSync(),
+  getProfile: () => currentAccount,
+  onProfileUpdated: profile => {
+    if (!currentAccount) return;
+    currentAccount = { ...currentAccount, ...(profile || {}) };
+    Auth.setActiveAccount(currentAccount);
+    CloudStore.setActiveProfile(currentAccount);
+    render();
+  },
   onToggleSync: async enabled => {
     setSyncPreference(enabled);
     cloudSyncEnabled = Boolean(enabled && currentAccount && CloudStore.isCloud());
@@ -1679,10 +1694,12 @@ Auth.configure({
     return result;
   },
   onSaveProfile: async payload => {
-    const result = await Auth.saveProfile(payload);
+    const isWechat = wechatCallbackFlag;
+    const result = await Auth.saveProfile({ ...payload, wechatBound: isWechat || Boolean(payload.wechatBound) });
     if (result.error) return result;
+    wechatCallbackFlag = false;
     await activateCloudAccount(result.data.id, result.data);
-    toast(`注册完成，欢迎 ${result.data.displayName}`);
+    toast(isWechat ? `微信登录成功，欢迎 ${result.data.displayName}` : `注册完成，欢迎 ${result.data.displayName}`);
     return result;
   }
 });
@@ -1692,9 +1709,11 @@ async function boot() {
   startOfflineMode();
   CloudStore.init();
   if (!CloudStore.isCloud()) return;
+  wechatCallbackFlag = new URL(location.href).searchParams.get("provider") === "wechat";
   const sessionResult = await CloudStore.restoreSession();
   if (sessionResult.error || !sessionResult.data || !sessionResult.data.user) return;
-  await activateCloudAccount(sessionResult.data.user.id);
+  await activateCloudAccount(sessionResult.data.user.id, null, wechatCallbackFlag);
+  wechatCallbackFlag = false;
 }
 
 boot();

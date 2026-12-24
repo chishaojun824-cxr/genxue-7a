@@ -102,6 +102,10 @@ const Auth = (() => {
     return CloudStore.saveProfile(payload);
   }
 
+  function signInWithWechat() {
+    return CloudStore.signInWithOAuth("wechat");
+  }
+
   async function logout() {
     await CloudStore.signOut();
     location.reload();
@@ -122,6 +126,7 @@ const Auth = (() => {
     openModal,
     closeModal,
     saveProfile,
+    signInWithWechat,
     logout
   };
 })();
@@ -246,10 +251,13 @@ function renderAccountModal(options = {}) {
             <button class="btn auth-demo" type="submit" ${isBusy ? "disabled" : ""}>保存试用资料</button>
           </form>
           <div class="auth-divider">或</div>
-          <button type="button" class="btn primary auth-submit" data-auth-goto="register">注册账号 · 开启云端同步</button>
+          <button type="button" class="btn primary auth-submit wechat-login-btn" data-auth-wechat ${isBusy ? "disabled" : ""}>
+            <span class="wechat-icon">微</span>${isBusy ? "正在跳转微信…" : "微信一键登录"}
+          </button>
+          <button type="button" class="btn auth-demo" style="margin-top:10px" data-auth-goto="register">注册账号 · 开启云端同步</button>
           <button type="button" class="btn auth-demo" style="margin-top:10px" data-auth-goto="login">已有账号？去登录</button>
         `}
-        <p class="auth-note">离线数据只保存在本设备浏览器；换设备或清理浏览器数据后不会保留，建议注册账号开启云端同步。</p>
+        <p class="auth-note">离线数据只保存在本设备浏览器；换设备或清理浏览器数据后不会保留，建议用微信登录或注册账号开启云端同步。</p>
       </div>
     `;
   }
@@ -257,7 +265,11 @@ function renderAccountModal(options = {}) {
   function renderLoginTab(draft, isBusy) {
     return `
       <div class="auth-login-box">
-        <p class="auth-lead">输入注册时使用的邮箱或手机号与密码登录，跨设备继续跟学并同步进度。</p>
+        <p class="auth-lead">微信一键登录或输入账号密码，跨设备继续跟学并同步进度；与小程序端登录方式一致。</p>
+        <button type="button" class="btn primary auth-submit wechat-login-btn" data-auth-wechat ${isBusy ? "disabled" : ""}>
+          <span class="wechat-icon">微</span>${isBusy ? "正在跳转微信…" : "使用微信登录"}
+        </button>
+        <div class="auth-divider">或使用手机号 / 邮箱与密码登录</div>
         <form id="authLoginForm" autocomplete="off">
           <div class="auth-field">
             <label for="loginIdentifier">账号（邮箱或手机号）</label>
@@ -267,12 +279,12 @@ function renderAccountModal(options = {}) {
             <label for="loginPassword">密码</label>
             <input id="loginPassword" name="password" type="password" placeholder="请输入密码" autocomplete="current-password" required>
           </div>
-          <button class="btn primary auth-submit" type="submit" ${isBusy ? "disabled" : ""}>${isBusy ? "登录中…" : "登录"}</button>
+          <button class="btn auth-submit" type="submit" ${isBusy ? "disabled" : ""}>${isBusy ? "登录中…" : "账号密码登录"}</button>
         </form>
         <div class="auth-divider">或</div>
         <button type="button" class="btn auth-demo" data-auth-goto="register">没有账号？立即注册</button>
         <button type="button" class="btn auth-demo" style="margin-top:10px" data-auth-goto="offline">先离线模式体验</button>
-        <p class="auth-note">账号登录与云端同步需在当前云同步页面使用；若从其他网址打开，可点击「云端同步」查看入口。</p>
+        <p class="auth-note">微信登录与账号登录均需在当前云同步页面使用；若从其他网址打开，可点击「云端同步」查看入口。</p>
       </div>
     `;
   }
@@ -345,6 +357,31 @@ function renderAccountModal(options = {}) {
     `;
   }
 
+  function renderBindingSection(isBusy) {
+    const profile = authModalCallbacks.getProfile?.() || {};
+    const phone = profile.phone || "";
+    const wechatBound = Boolean(profile.wechatBound);
+    return `
+      <div class="auth-binding-box">
+        <div class="auth-binding-head"><strong>账号绑定</strong><span>用于跨设备识别与同步学习进度</span></div>
+        <div class="auth-binding-row">
+          <span>微信</span>
+          <strong class="${wechatBound ? "bound" : ""}">${wechatBound ? "已绑定" : "未绑定"}</strong>
+        </div>
+        <form id="bindPhoneForm" autocomplete="off">
+          <div class="auth-field" style="margin-bottom:8px">
+            <label for="bindPhone">绑定手机号</label>
+            <div class="auth-inline-field">
+              <input id="bindPhone" name="phone" type="tel" inputmode="numeric" maxlength="13" value="${escapeHTMLAuth(phone)}" placeholder="请输入 11 位手机号">
+              <button class="btn sm" type="submit" ${isBusy ? "disabled" : ""}>保存绑定</button>
+            </div>
+          </div>
+        </form>
+        <p class="auth-note" style="margin-top:8px">微信登录会自动记录绑定；手机号可用于班级联系与账号识别。同一云环境内使用已绑定的登录方式，即可同步同一份学习进度。</p>
+      </div>
+    `;
+  }
+
   function renderSyncTab(loggedIn, cloudReady, syncEnabled, isBusy) {
     const lastSync = typeof authModalCallbacks.getLastSync === "function" ? authModalCallbacks.getLastSync() : "";
     return `
@@ -364,13 +401,16 @@ function renderAccountModal(options = {}) {
           <div><span>云端连接</span><strong>${cloudReady ? "已就绪" : "离线环境"}</strong></div>
           ${lastSync ? `<div><span>最近同步</span><strong>${escapeHTMLAuth(lastSync)}</strong></div>` : ""}
         </div>
-        ${loggedIn ? `
+        ${loggedIn ? renderBindingSection(isBusy) + `
           <button type="button" class="btn primary auth-submit" data-auth-toggle-sync ${isBusy ? "disabled" : ""}>${syncEnabled ? "关闭云端自动同步" : "开启云端自动同步"}</button>
           <button type="button" class="btn auth-demo" style="margin-top:10px" data-auth-sync-now ${isBusy ? "disabled" : ""}>立即同步一次</button>
           <div class="auth-divider">或</div>
           <button type="button" class="btn auth-demo" data-auth-switch-offline ${isBusy ? "disabled" : ""}>退出登录并切换为离线模式</button>
         ` : cloudReady ? `
-          <button type="button" class="btn primary auth-submit" data-auth-goto="login">登录并开启云端同步</button>
+          <button type="button" class="btn primary auth-submit wechat-login-btn" data-auth-wechat>
+            <span class="wechat-icon">微</span>微信一键登录并同步进度
+          </button>
+          <button type="button" class="btn auth-demo" style="margin-top:10px" data-auth-goto="login">账号密码登录</button>
           <button type="button" class="btn auth-demo" style="margin-top:10px" data-auth-goto="register">没有账号？去注册</button>
         ` : `
           <a class="btn primary auth-submit" href="${CLOUD_SITE_URL}" target="_blank" rel="noopener">打开云同步页面登录 / 注册</a>
@@ -460,6 +500,21 @@ function renderAccountModal(options = {}) {
       draw();
       return;
     }
+    const wechatBtn = event.target.closest("[data-auth-wechat]");
+    if (wechatBtn && !busy) {
+      busy = true;
+      message = "";
+      draw();
+      const result = await Auth.signInWithWechat();
+      if (result.error || !result.data || !result.data.url) {
+        busy = false;
+        message = result.error ? result.error.message : "未获取到微信登录地址，请重试";
+        draw();
+      } else {
+        location.assign(result.data.url);
+      }
+      return;
+    }
     if (event.target.closest("[data-auth-switch-offline]") && !busy) {
       busy = true;
       message = "";
@@ -473,6 +528,24 @@ function renderAccountModal(options = {}) {
   root.onsubmit = async event => {
     const form = event.target;
     if (!form || busy) return;
+
+    if (form.id === "bindPhoneForm") {
+      event.preventDefault();
+      const data = readForm("bindPhoneForm");
+      busy = true;
+      message = "";
+      info = "";
+      draw();
+      const result = await CloudStore.bindPhone(data.phone);
+      busy = false;
+      if (result.error) message = result.error.message;
+      else {
+        info = "手机号绑定成功";
+        await authModalCallbacks.onProfileUpdated?.(result.data);
+      }
+      draw();
+      return;
+    }
 
     if (form.id === "offlineProfileForm") {
       event.preventDefault();
