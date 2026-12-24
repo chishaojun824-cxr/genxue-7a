@@ -155,6 +155,11 @@ function renderAccountModal(options = {}) {
     return typeof CloudStore !== "undefined" && CloudStore.isCloudDomain() && CloudStore.isCloud();
   }
 
+  function cloudSiteNotice() {
+    if (isCloudDomain()) return "";
+    return `<div class="auth-info">当前是 GitHub Pages 镜像站：七科课程可离线体验，微信登录、注册与云端同步请在 <a href="${CLOUD_SITE_URL}" target="_blank" rel="noopener">云同步站点</a> 使用。</div>`;
+  }
+
   function draw() {
     const loggedIn = Auth.isCloudMode();
     const modeText = loggedIn ? "云端账号已登录" : "离线模式体验";
@@ -167,7 +172,7 @@ function renderAccountModal(options = {}) {
         <div class="auth-brand">
           <div class="brand-mark">宝</div>
           <div>
-            <h1>语数英跟学宝</h1>
+            <h1>伴学宝盒</h1>
             <p>人教版七至九年级 · 同步课程与训练</p>
           </div>
         </div>
@@ -175,6 +180,7 @@ function renderAccountModal(options = {}) {
           <div class="auth-tabs" role="tablist">
             <button type="button" class="active">首次登录 · 完善资料</button>
           </div>
+          ${cloudSiteNotice()}
           ${message ? `<div class="auth-error">${escapeHTMLAuth(message)}</div>` : ""}
           <form id="authForm" autocomplete="off">
             <div class="auth-field">
@@ -213,6 +219,7 @@ function renderAccountModal(options = {}) {
             <button type="button" class="${tab === "register" ? "active" : ""}" data-auth-tab="register">注册账号</button>
             <button type="button" class="${tab === "sync" ? "active" : ""}" data-auth-tab="sync">云端同步</button>
           </div>
+          ${cloudSiteNotice()}
           ${message ? `<div class="auth-error">${escapeHTMLAuth(message)}</div>` : ""}
           ${info ? `<div class="auth-info">${escapeHTMLAuth(info)}</div>` : ""}
           ${tab === "offline" ? renderOfflineTab(loggedIn, offlineDraft, busy) : ""}
@@ -502,6 +509,12 @@ function renderAccountModal(options = {}) {
     }
     const wechatBtn = event.target.closest("[data-auth-wechat]");
     if (wechatBtn && !busy) {
+      if (!isCloudDomain()) {
+        message = "当前为 GitHub Pages 镜像站，微信登录需在云同步站点使用，正在前往…";
+        draw();
+        location.assign(CLOUD_SITE_URL);
+        return;
+      }
       busy = true;
       message = "";
       draw();
@@ -565,6 +578,11 @@ function renderAccountModal(options = {}) {
 
     if (form.id === "authLoginForm") {
       event.preventDefault();
+      if (!isCloudDomain()) {
+        message = "账号登录仅在云同步站点可用，请点击上方「云同步站点」入口前往登录";
+        draw();
+        return;
+      }
       const data = readForm("authLoginForm");
       loginDraft = { identifier: data.identifier };
       busy = true;
@@ -586,6 +604,11 @@ function renderAccountModal(options = {}) {
 
     if (form.id === "authRegisterForm") {
       event.preventDefault();
+      if (!isCloudDomain()) {
+        message = "账号注册仅在云同步站点可用，请点击上方「云同步站点」入口前往注册";
+        draw();
+        return;
+      }
       const data = readForm("authRegisterForm");
       const displayName = String(data.displayName || "").trim();
       const className = String(data.className || "").trim() || DEFAULT_CLASS_NAME;

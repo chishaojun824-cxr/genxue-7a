@@ -1,8 +1,8 @@
-/* 小四门（道德与法治 / 历史 / 地理 / 生物）紧凑数据构造层
+/* 小四门（道法 / 历史 / 地理 / 生物）紧凑数据构造层
  * 构造函数把紧凑数据展开为与 catalog.subjects 完全一致的课程结构，
  * 网页端与小程序端共用同一份源数据，避免两端内容不一致。 */
 const MINOR_THEME = {
-  morality: { id: "morality", name: "道德与法治", short: "法", edition: "统编版", themeColor: "#e86a5c", softColor: "#fff0ee", tip: "按单元梳理核心观点与易混概念，用“观点 + 材料 + 做法”模板作答，背诵清单建议配合隐藏功能默写自测。" },
+  morality: { id: "morality", name: "道法", short: "法", edition: "统编版", themeColor: "#e86a5c", softColor: "#fff0ee", tip: "按单元梳理核心观点与易混概念，用“观点 + 材料 + 做法”模板作答，背诵清单建议配合隐藏功能默写自测。" },
   history: { id: "history", name: "历史", short: "史", edition: "统编版", themeColor: "#c98a3c", softColor: "#fdf3e5", tip: "按时间轴串联背景、经过、结果与影响，重点记忆朝代顺序、重大事件年代与历史意义；材料题先读设问再找依据。" },
   geography: { id: "geography", name: "地理", short: "地", edition: "人教版", themeColor: "#2aa88a", softColor: "#e6f7f1", tip: "把位置、地形、气候、水文、农业与人口串成因果链，结合地图对照表记忆分界线与区域差异；答题先定位再分析。" },
   biology: { id: "biology", name: "生物", short: "生", edition: "人教版", themeColor: "#6cb84a", softColor: "#eff9e8", tip: "按“结构 → 功能 → 过程 → 实验变量”梳理概念，重点区分相似生理过程与实验对照组；用结构功能表默写自测。" }

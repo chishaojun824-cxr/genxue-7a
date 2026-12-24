@@ -15,6 +15,7 @@ const CloudStore = (() => {
   let pushTimer = null;
   let activeProfile = null;
   let lastSyncedAt = "";
+  let unavailableReason = "";
 
   function formatError(error) {
     if (!error) return "操作失败，请稍后重试";
@@ -50,14 +51,30 @@ const CloudStore = (() => {
     if (initialized) return Boolean(cloud);
     initialized = true;
     // 云服务的 publishableKey 与 Origin 严格绑定，仅在对应的云域名启用云端账号
-    if (typeof location !== "undefined" && config.endpoint && location.origin !== config.endpoint) return false;
-    if (!window.WorkBuddyCloud || !config.endpoint || !config.publishableKey) return false;
+    if (typeof location !== "undefined" && config.endpoint && location.origin !== config.endpoint) {
+      unavailableReason = "当前为 GitHub Pages 镜像站，云端账号与微信登录仅在云同步站点开放";
+      return false;
+    }
+    if (!window.WorkBuddyCloud) {
+      unavailableReason = "云服务组件加载失败，请检查网络后刷新";
+      return false;
+    }
+    if (!config.endpoint || !config.publishableKey) {
+      unavailableReason = "云端配置缺失，请刷新页面后重试";
+      return false;
+    }
     cloud = window.WorkBuddyCloud.createWorkBuddyCloud({
       endpoint: config.endpoint,
       oauthRelayBaseUrl: config.oauthRelayBaseUrl,
       publishableKey: config.publishableKey
     });
+    unavailableReason = "";
     return true;
+  }
+
+  function unavailableError() {
+    if (!init()) return new Error(unavailableReason || "云服务组件加载失败，请检查网络后刷新");
+    return null;
   }
 
   function isCloud() {
@@ -69,7 +86,8 @@ const CloudStore = (() => {
   }
 
   function getSession() {
-    if (!init()) return Promise.resolve({ data: null, error: new Error("云服务组件加载失败，请检查网络后刷新") });
+    const error = unavailableError();
+    if (error) return Promise.resolve({ data: null, error });
     return cloud.auth.getSession();
   }
 
@@ -98,7 +116,8 @@ const CloudStore = (() => {
   }
 
   async function restoreSession() {
-    if (!init()) return { data: null, error: new Error("云服务组件加载失败，请检查网络后刷新") };
+    const error = unavailableError();
+    if (error) return { data: null, error };
     const callback = await handleCallbackIfNeeded();
     if (callback.error) return { data: null, error: callback.error };
     if (callback.data) return callback;
@@ -106,7 +125,8 @@ const CloudStore = (() => {
   }
 
   async function signInWithOAuth(provider) {
-    if (!init()) return { data: null, error: new Error("云服务组件加载失败，请检查网络后刷新") };
+    const error = unavailableError();
+    if (error) return { data: null, error };
     const back = new URL(location.href);
     back.pathname = "/";
     for (const key of ["code", "state", "provider"]) back.searchParams.delete(key);

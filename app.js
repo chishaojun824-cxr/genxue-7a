@@ -252,9 +252,9 @@ function getPageMeta(page) {
     training: ["同步训练", `${subject.name}分层练习 · 自动批改`],
     tasks: ["班级任务", `${subject.name} · 老师布置的学习任务`],
     wrong: ["错题本", `${subject.name} · 按知识点归集`],
-    recite: ["背诵清单", "语数英重难点 · 小四门知识清单与答题模板"],
+    recite: ["背诵清单", "七科重难点 · 知识清单与答题模板"],
     teacher: ["班级学情", `${subject.name}教研组 · 任务与薄弱点`],
-    curriculum: ["教材架构", "七至九年级全六册 · 语数英 + 小四门"],
+    curriculum: ["教材架构", "七至九年级全六册 · 七科同步"],
     deploy: ["远程访问", "从本机预览到多人在线的部署路径"],
     search: ["搜索结果", "七科课文、知识点与练习"]
   };
@@ -352,7 +352,7 @@ function render() {
 
   document.getElementById("brandMark").textContent = "宝";
   document.getElementById("brandMark").removeAttribute("style");
-  document.getElementById("brandName").textContent = "语数英跟学宝";
+  document.getElementById("brandName").textContent = "伴学宝盒";
   document.getElementById("brandScope").textContent = `${currentVolume().label} · ${subject.edition}`;
 
   const volumeSelect = document.getElementById("volumeSelect");
@@ -1084,7 +1084,7 @@ function renderRecite() {
 
   return `
     <div class="page-head">
-      <div><h1>重难点背诵清单</h1><p>语数英重难点与小四门知识清单、易混辨析、专题对照和答题模板，集中背诵与打卡。</p></div>
+      <div><h1>重难点背诵清单</h1><p>七科重难点与知识清单、易混辨析、专题对照和答题模板，集中背诵与打卡。</p></div>
       <div class="page-actions">
         <button class="btn" data-recite-mark-all>全部标记已背</button>
         <button class="btn" data-recite-reset>重置本科进度</button>
