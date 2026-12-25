@@ -6,8 +6,8 @@ const AUTH_STATE_PREFIX = "genxue-cloud-state-v1:";
 const OFFLINE_STATE_KEY = "genxue-offline-state-v1";
 const OFFLINE_PROFILE_KEY = "genxue-offline-profile-v1";
 const CLOUD_SITE_URL = "https://genxue-study-web.app.workbuddy.host/?sharecode=6Z4UXOVVNM";
-const DEFAULT_CLASS_NAME = "博学（1）班";
-const DEFAULT_STUDENT_NAME = "迟歆芮";
+const DEFAULT_CLASS_NAME = "";
+const DEFAULT_STUDENT_NAME = "离线体验";
 const TEACHER_INVITE_CODE = "BX1-2026";
 
 let authModalCallbacks = {};
@@ -62,17 +62,17 @@ const Auth = (() => {
       const parsed = raw ? JSON.parse(raw) : null;
       return {
         displayName: String(parsed?.displayName || DEFAULT_STUDENT_NAME).trim() || DEFAULT_STUDENT_NAME,
-        className: String(parsed?.className || DEFAULT_CLASS_NAME).trim() || DEFAULT_CLASS_NAME,
+        className: String(parsed?.className || "").trim(),
         role: "student"
       };
     } catch (error) {
-      return { displayName: DEFAULT_STUDENT_NAME, className: DEFAULT_CLASS_NAME, role: "student" };
+      return { displayName: DEFAULT_STUDENT_NAME, className: "", role: "student" };
     }
   }
 
   function saveOfflineProfile(payload) {
     const displayName = String(payload?.displayName || "").trim();
-    const className = String(payload?.className || "").trim() || DEFAULT_CLASS_NAME;
+    const className = String(payload?.className || "").trim();
     if (!displayName) return { error: new Error("请填写姓名") };
     if (displayName.length > 20) return { error: new Error("姓名不超过 20 个字") };
     if (className.length > 30) return { error: new Error("班级名称不超过 30 个字") };
@@ -189,7 +189,7 @@ function renderAccountModal(options = {}) {
             </div>
             <div class="auth-field">
               <label for="authClass">班级</label>
-              <input id="authClass" name="className" type="text" value="${escapeHTMLAuth(DEFAULT_CLASS_NAME)}" placeholder="如：博学（1）班" maxlength="30">
+              <input id="authClass" name="className" type="text" value="" placeholder="选填，如：七（1）班" maxlength="30">
             </div>
             <div class="auth-field">
               <label>身份</label>
@@ -248,12 +248,12 @@ function renderAccountModal(options = {}) {
         ` : `
           <form id="offlineProfileForm" autocomplete="off">
             <div class="auth-field">
-              <label for="offlineName">试用姓名</label>
-              <input id="offlineName" name="name" type="text" value="${escapeHTMLAuth(profile.displayName)}" maxlength="20" required>
+              <label for="offlineName">显示名称（选填）</label>
+              <input id="offlineName" name="name" type="text" value="${escapeHTMLAuth(profile.displayName === DEFAULT_STUDENT_NAME ? "" : profile.displayName)}" placeholder="离线体验" maxlength="20">
             </div>
             <div class="auth-field">
-              <label for="offlineClass">试用班级</label>
-              <input id="offlineClass" name="className" type="text" value="${escapeHTMLAuth(profile.className)}" maxlength="30">
+              <label for="offlineClass">试用班级（选填）</label>
+              <input id="offlineClass" name="className" type="text" value="${escapeHTMLAuth(profile.className)}" placeholder="选填，如：七（1）班" maxlength="30">
             </div>
             <button class="btn auth-demo" type="submit" ${isBusy ? "disabled" : ""}>保存试用资料</button>
           </form>
@@ -332,7 +332,7 @@ function renderAccountModal(options = {}) {
           </div>
           <div class="auth-field">
             <label for="regClass">班级</label>
-            <input id="regClass" name="className" type="text" value="${escapeHTMLAuth(DEFAULT_CLASS_NAME)}" placeholder="如：博学（1）班" maxlength="30">
+            <input id="regClass" name="className" type="text" value="" placeholder="选填，如：七（1）班" maxlength="30">
           </div>
           <div class="auth-field">
             <label>身份</label>
@@ -611,7 +611,7 @@ function renderAccountModal(options = {}) {
       }
       const data = readForm("authRegisterForm");
       const displayName = String(data.displayName || "").trim();
-      const className = String(data.className || "").trim() || DEFAULT_CLASS_NAME;
+      const className = String(data.className || "").trim();
       const password = String(data.password || "");
       if (!displayName) { message = "请填写姓名"; draw(); return; }
       if (displayName.length > 20) { message = "姓名不超过 20 个字"; draw(); return; }

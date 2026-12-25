@@ -247,7 +247,7 @@ function weakKnowledgePoints(subjectId = ui.subjectId) {
 function getPageMeta(page) {
   const subject = currentSubject();
   const map = {
-    dashboard: ["学习首页", `${subject.name} · ${catalog.meta.scopeNote}`],
+    dashboard: ["学习首页", "七科同步 · 六册自由切换"],
     course: ["同步课程", `${subject.edition} · ${currentUnit().title}`],
     training: ["同步训练", `${subject.name}分层练习 · 自动批改`],
     tasks: ["班级任务", `${subject.name} · 老师布置的学习任务`],
@@ -381,22 +381,26 @@ function render() {
   });
   const roleLabel = document.getElementById("accountRoleLabel");
   const offlineProfile = Auth.getOfflineProfile();
-  const displayName = (currentAccount && currentAccount.displayName) || offlineProfile.displayName;
-  const displayClass = (currentAccount && currentAccount.className) || offlineProfile.className;
+  const displayName = (currentAccount && currentAccount.displayName) || offlineProfile.displayName || "离线体验";
+  const displayClass = (currentAccount && currentAccount.className) || offlineProfile.className || "";
+  const classText = displayClass || "未设置班级";
   if (roleLabel) {
     roleLabel.textContent = Auth.isTeacher()
       ? `教师账号 · ${subject.name}教研组`
       : currentAccount
-        ? `云端学生 · ${displayClass}`
-        : `离线体验 · ${displayClass}`;
+        ? `云端学生 · ${classText}`
+        : "离线体验";
   }
 
   const avatar = document.querySelector(".user-avatar");
   const metaName = document.querySelector(".user-meta strong");
   const metaClass = document.querySelector(".user-meta span");
-  if (avatar) avatar.textContent = displayName.slice(0, 1);
+  if (avatar) avatar.textContent = currentAccount ? displayName.slice(0, 1) : "宝";
   if (metaName) metaName.textContent = displayName;
-  if (metaClass) metaClass.textContent = Auth.isTeacher() ? `${subject.name}教研组` : displayClass;
+  if (metaClass) {
+    metaClass.textContent = Auth.isTeacher() ? `${subject.name}教研组` : classText;
+    metaClass.style.display = currentAccount || Auth.isTeacher() ? "" : "none";
+  }
 
   const accountBtn = document.getElementById("accountBtn");
   if (accountBtn) {
@@ -452,15 +456,16 @@ function renderDashboard() {
         <h1>把课堂进度，变成看得见的成长</h1>
         <p>按${escapeHTML(subject.name)}教材顺序学习，围绕重难点精讲，再用分层训练检验理解。每一次练习都会进入学情记录，帮助老师精准讲评。</p>
         <div class="hero-badges">
-          <span class="hero-badge">同步课程脉络</span>
-          <span class="hero-badge">重难点精讲</span>
-          <span class="hero-badge">自动批改与错题归集</span>
+          <span class="hero-badge">📖 同步课程脉络</span>
+          <span class="hero-badge">🔍 重难点精讲</span>
+          <span class="hero-badge">✅ 自动批改与错题归集</span>
         </div>
         <div class="hero-actions">
           <button class="btn" data-lesson="${nextLesson.id}">继续学习 ${escapeHTML(nextLesson.title)}</button>
           <button class="btn secondary" data-review-kp="${reviewKp}">生成个性化复习</button>
         </div>
       </div>
+      <div class="hero-mascot" aria-hidden="true">📚<i>⭐</i></div>
       <div class="hero-progress">
         <div class="progress-ring" style="--p:${percent}%">
           <div class="progress-ring-inner"><div><strong>${percent}%</strong><span>本科进度</span></div></div>
@@ -489,9 +494,9 @@ function renderDashboard() {
       <div class="card panel">
         <div class="panel-head"><div><h3>今日学习路径</h3><p>建议用 20–30 分钟完成一个闭环</p></div><span class="badge green">STEP BY STEP</span></div>
         <div class="flow arrow-flow">
-          <div class="flow-step"><strong>01 学</strong><span>阅读单元脉络与重难点精讲</span></div>
-          <div class="flow-step"><strong>02 练</strong><span>完成对应内容的分层训练</span></div>
-          <div class="flow-step"><strong>03 改</strong><span>查看解析，把错题加入复习任务</span></div>
+          <div class="flow-step"><strong>01 📖 学</strong><span>阅读单元脉络与重难点精讲</span></div>
+          <div class="flow-step"><strong>02 ✏️ 练</strong><span>完成对应内容的分层训练</span></div>
+          <div class="flow-step"><strong>03 🔁 改</strong><span>查看解析，把错题加入复习任务</span></div>
         </div>
         <div class="note-box" style="margin-top:16px">${escapeHTML(catalog.meta.copyrightNote)}</div>
       </div>
@@ -1147,7 +1152,7 @@ function renderTeacher() {
   const tasks = state.assignedTasks.filter(task => task.subjectId === ui.subjectId);
   const pending = tasks.filter(task => state.taskStatuses[task.id] !== "completed").length;
   const overview = classOverview;
-  const className = (currentAccount && currentAccount.className) || "博学（1）班";
+  const className = (currentAccount && currentAccount.className) || "";
   const studentCount = overview ? overview.studentCount : 0;
   return `
     <div class="page-head"><div><h1>${escapeHTML(subject.name)}班级学情总览</h1><p>${escapeHTML(className)} · 学员首次登录并完善资料后，学习进度自动汇总到这里（只读）。</p></div><div class="page-actions"><button class="btn" data-refresh-class>刷新学情</button><button class="btn primary" data-open-assign>布置新任务</button></div></div>
@@ -1629,7 +1634,7 @@ function legacyLocalState() {
   try {
     const raw = localStorage.getItem("genxue-accounts-v1");
     const accounts = raw ? JSON.parse(raw) : [];
-    const demo = (Array.isArray(accounts) ? accounts : []).find(item => item.displayName === "迟歆芮") || (Array.isArray(accounts) ? accounts[0] : null);
+    const demo = (Array.isArray(accounts) ? accounts : [])[0] || null;
     if (!demo) return null;
     const saved = localStorage.getItem(Auth.stateKey(demo.id));
     return saved ? JSON.parse(saved) : null;

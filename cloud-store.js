@@ -7,7 +7,7 @@ const CloudStore = (() => {
   const PROFILES_TABLE = "user_profiles";
   const PROGRESS_TABLE = "student_progress";
   const TEACHER_AUTH_TABLE = "teacher_authorizations";
-  const DEFAULT_CLASS_NAME = "博学（1）班";
+  const DEFAULT_CLASS_NAME = "";
   const TEACHER_INVITE_CODE = "BX1-2026";
 
   let cloud = null;
@@ -214,7 +214,7 @@ const CloudStore = (() => {
       id: row.owner_id,
       role: row.role === "teacher" ? "teacher" : "student",
       displayName: row.display_name || "",
-      className: row.class_name || DEFAULT_CLASS_NAME,
+      className: row.class_name || "",
       subject: row.subject || "",
       phone: row.phone || "",
       wechatBound: Boolean(row.wechat_bound),
@@ -239,7 +239,7 @@ const CloudStore = (() => {
 
     const role = payload.role === "teacher" ? "teacher" : "student";
     const displayName = String(payload.displayName || "").trim();
-    const className = String(payload.className || "").trim() || DEFAULT_CLASS_NAME;
+    const className = String(payload.className || "").trim();
     const inviteCode = String(payload.inviteCode || "").trim();
 
     if (!displayName) return { data: null, error: new Error("请填写姓名") };
@@ -334,8 +334,8 @@ const CloudStore = (() => {
     const row = {
       state: state || {},
       owner_name: user.name || null,
-      student_name: (p && p.displayName) || "迟歆芮",
-      class_name: (p && p.className) || DEFAULT_CLASS_NAME,
+      student_name: (p && p.displayName) || "离线体验",
+      class_name: (p && p.className) || "",
       role: (p && p.role) || "student",
       updated_at: new Date().toISOString()
     };
