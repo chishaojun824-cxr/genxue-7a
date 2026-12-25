@@ -27,7 +27,7 @@
   --danger-soft: #fff0ec;
   --shadow: 0 10px 30px rgba(31,52,70,0.07);
   --radius: 18px;
-  --sidebar: 248px;
+  --sidebar: 272px;
   --header: 76px;
 }
 
@@ -51,34 +51,66 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--sidebar);
-  background: #fff;
+  background: linear-gradient(180deg, #ffffff 0%, #f7fcff 100%);
   border-right: 1px solid var(--line);
-  padding: 24px 16px 18px;
+  padding: 22px 14px 18px;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
   z-index: 30;
 }
-.brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 24px; }
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 6px 20px; }
 .brand-mark {
-  width: 44px; height: 44px; border-radius: 50%;
-  background: var(--star); color: var(--ink); display: grid; place-items: center;
-  font-size: 20px; font-weight: 700; letter-spacing: 1px; flex: 0 0 auto;
-  box-shadow: 0 8px 18px rgba(245,138,60,.22);
+  width: 54px; height: 54px; border-radius: 50%;
+  background: url("favicon.png") center / cover no-repeat #e5f7fb;
+  font-size: 0; flex: 0 0 auto;
+  border: 2px solid #ffffff;
+  box-shadow: 0 8px 18px rgba(26,169,196,.24);
 }
 .brand-copy { display: flex; flex-direction: column; line-height: 1.3; }
-.brand-copy strong { font-size: 17px; }
+.brand-copy strong { font-size: 18px; }
 .brand-copy span { color: var(--ink-3); font-size: 12px; margin-top: 4px; }
-.sidebar-section-label { padding: 12px 10px 8px; color: var(--ink-3); font-size: 11px; letter-spacing: .08em; }
-.side-nav { display: flex; flex-direction: column; gap: 4px; }
+.sidebar-section-label {
+  padding: 14px 10px 8px; color: #557185; font-size: 12px; font-weight: 700;
+  letter-spacing: .04em; display: flex; align-items: center; justify-content: space-between;
+}
+.section-spark { font-size: 14px; }
+.side-nav { display: flex; flex-direction: column; gap: 7px; }
 .nav-item {
+  --nav-color: var(--brand);
+  --nav-soft: var(--brand-soft);
+  position: relative;
   display: flex; align-items: center; gap: 12px;
-  width: 100%; border: 0; background: transparent; color: var(--ink-2);
-  padding: 11px 12px; border-radius: 12px; text-align: left;
+  width: 100%; min-height: 52px; border: 0; background: transparent; color: var(--ink-2);
+  padding: 10px 12px; border-radius: 14px; text-align: left;
+  font-size: 15px; font-weight: 500;
+  transition: background .2s, color .2s, transform .2s, box-shadow .2s;
+}
+.nav-home { --nav-color:#1aa9c4; --nav-soft:#e5f7fb; }
+.nav-course { --nav-color:#f58a3c; --nav-soft:#fff1e6; }
+.nav-training { --nav-color:#35c59b; --nav-soft:#e5f8f2; }
+.nav-tasks { --nav-color:#6cb84a; --nav-soft:#eff9e8; }
+.nav-wrong { --nav-color:#e86a5c; --nav-soft:#fff0ee; }
+.nav-recite { --nav-color:#e6a412; --nav-soft:#fff6d8; }
+.nav-special { --nav-color:#9a7bdf; --nav-soft:#f1ecfd; }
+.nav-teacher { --nav-color:#8a7fd4; --nav-soft:#f0edfc; }
+.nav-curriculum { --nav-color:#2aa88a; --nav-soft:#e6f7f1; }
+.nav-deploy { --nav-color:#c98a3c; --nav-soft:#fdf3e5; }
+.nav-item:hover { background: var(--nav-soft); color: var(--nav-color); transform: translateY(-1px); }
+.nav-item.active { background: var(--nav-soft); color: var(--nav-color); font-weight: 700; box-shadow: 0 4px 12px rgba(31,52,70,.05); }
+.nav-item.active::before {
+  content: ""; position: absolute; left: 0; top: 50%; width: 4px; height: 24px;
+  border-radius: 0 4px 4px 0; background: var(--nav-color); transform: translateY(-50%);
+}
+.nav-icon {
+  width: 36px; height: 36px; border-radius: 11px;
+  background: var(--nav-soft); color: var(--nav-color);
+  display: grid; place-items: center; flex: 0 0 auto;
   transition: background .2s, color .2s, transform .2s;
 }
-.nav-item:hover { background: var(--panel-soft); color: var(--ink); }
-.nav-item.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
-.nav-item svg { flex: 0 0 auto; }
+.nav-item:hover .nav-icon, .nav-item.active .nav-icon { background: var(--nav-color); color: #fff; }
+.nav-item.active .nav-icon { transform: scale(1.06); box-shadow: 0 4px 10px rgba(31,52,70,.14); }
+.nav-item svg { width: 19px; height: 19px; flex: 0 0 auto; }
 .sidebar-footer {
   margin-top: auto; padding: 14px 12px; border: 1px solid var(--line); border-radius: 14px;
   display: flex; align-items: center; gap: 10px; background: var(--panel-soft);
