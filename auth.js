@@ -384,7 +384,7 @@ function renderAccountModal(options = {}) {
             </div>
           </div>
         </form>
-        <p class="auth-note" style="margin-top:8px">微信登录会自动记录绑定；手机号可用于班级联系与账号识别。同一云环境内使用已绑定的登录方式，即可同步同一份学习进度。</p>
+        <p class="auth-note" style="margin-top:8px">微信快捷登录后绑定手机号，网页端与小程序端绑定同一个手机号即可共用一份学习进度；手机号也用于班级联系与账号识别。</p>
       </div>
     `;
   }

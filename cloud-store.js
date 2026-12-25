@@ -6,6 +6,7 @@ const CloudStore = (() => {
   const config = window.CLOUD_PUBLIC_CONFIG || {};
   const PROFILES_TABLE = "user_profiles";
   const PROGRESS_TABLE = "student_progress";
+  const SHARED_TABLE = "phone_progress";
   const TEACHER_AUTH_TABLE = "teacher_authorizations";
   const DEFAULT_CLASS_NAME = "";
   const TEACHER_INVITE_CODE = "BX1-2026";
@@ -47,11 +48,17 @@ const CloudStore = (() => {
     else console.warn("[CloudStore]", message);
   }
 
+  // 网页与小程序共用同一个云应用；只有在 WorkBuddy 托管域名下才启用云端账号
+  function isCloudHost() {
+    if (typeof location === "undefined") return false;
+    const host = String(location.hostname || "");
+    return host === "app.workbuddy.host" || /\.app\.workbuddy\.host$/.test(host);
+  }
+
   function init() {
     if (initialized) return Boolean(cloud);
     initialized = true;
-    // 云服务的 publishableKey 与 Origin 严格绑定，仅在对应的云域名启用云端账号
-    if (typeof location !== "undefined" && config.endpoint && location.origin !== config.endpoint) {
+    if (!isCloudHost()) {
       unavailableReason = "当前为 GitHub Pages 镜像站，云端账号与微信登录仅在云同步站点开放";
       return false;
     }
@@ -139,7 +146,7 @@ const CloudStore = (() => {
   }
 
   function isCloudDomain() {
-    return Boolean(config.endpoint && typeof location !== "undefined" && location.origin === config.endpoint);
+    return Boolean(config.endpoint && isCloudHost());
   }
 
   function resolveCredential(identifier) {
@@ -344,9 +351,91 @@ const CloudStore = (() => {
       .upsert(row, { onConflict: "owner_id" });
     if (!error) {
       lastSyncedAt = new Date().toLocaleString("zh-CN", { hour12: false }).slice(0, 16);
+      // 绑定手机号后，同一份进度同步写入共享表，供小程序端微信身份读取
+      if (sharedPhone()) await writeShared(state);
       return { data: { updatedAt: row.updated_at }, error: null };
     }
     return { error: new Error(formatError(error)) };
+  }
+
+  /* ===== 按手机号共享进度 =====
+   * 网页端微信身份（wu:）与小程序端微信身份（wx:）不同，RLS 按 owner_id 隔离。
+   * 两端绑定同一手机号后，通过 phone_progress 以手机号为唯一键共享同一份语义化进度：
+   * learned（已学课文）、recited（背诵打卡）、wrongIds/correctIds（错题与已掌握）、special（专项打卡）。
+   * RLS 策略把 auth.uid() 映射到 user_profiles.phone，非本手机号的行一律不可见。
+   */
+  function unionList(a, b) {
+    return Array.from(new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]));
+  }
+
+  function sharedPhone() {
+    const phone = activeProfile && activeProfile.phone ? String(activeProfile.phone) : "";
+    return phone.replace(/[\s-]/g, "").replace(/^\+?86/, "");
+  }
+
+  function toSharedState(state) {
+    const s = state || {};
+    const wrongBook = Array.isArray(s.wrongBook) ? s.wrongBook : [];
+    return {
+      learned: unionList(s.learnedLessons, []),
+      recited: unionList(s.recited, []),
+      wrongIds: wrongBook.filter(item => item && !item.mastered).map(item => item.questionId).filter(Boolean),
+      correctIds: wrongBook.filter(item => item && item.mastered).map(item => item.questionId).filter(Boolean),
+      special: unionList(s.specialChecked, [])
+    };
+  }
+
+  function applySharedState(state, shared) {
+    if (!shared || typeof shared !== "object") return state;
+    const merged = { ...state };
+    merged.learnedLessons = unionList(state.learnedLessons, shared.learned);
+    merged.recited = unionList(state.recited, shared.recited);
+    merged.specialChecked = unionList(state.specialChecked, shared.special);
+    const wrongMap = {};
+    (Array.isArray(state.wrongBook) ? state.wrongBook : []).forEach(item => {
+      if (item && item.questionId) wrongMap[item.questionId] = { ...item };
+    });
+    unionList(shared.wrongIds, []).forEach(id => {
+      if (!wrongMap[id]) wrongMap[id] = { questionId: id, wrongCount: 1, mastered: false, lastWrongAt: "" };
+    });
+    unionList(shared.correctIds, []).forEach(id => {
+      if (wrongMap[id]) wrongMap[id].mastered = true;
+      else wrongMap[id] = { questionId: id, wrongCount: 1, mastered: true, lastWrongAt: "" };
+    });
+    merged.wrongBook = Object.values(wrongMap);
+    return merged;
+  }
+
+  async function writeShared(state) {
+    const phone = sharedPhone();
+    if (!cloud || !phone) return { error: null, shared: false };
+    const p = activeProfile;
+    const row = {
+      phone,
+      state: toSharedState(state),
+      student_name: (p && p.displayName) || "离线体验",
+      class_name: (p && p.className) || "",
+      role: (p && p.role) || "student",
+      updated_at: new Date().toISOString()
+    };
+    const { error } = await cloud.database.from(SHARED_TABLE).upsert(row, { onConflict: "phone" });
+    return { error: error ? new Error(formatError(error)) : null, shared: true };
+  }
+
+  async function syncShared(localState) {
+    if (!cloud) return { data: localState, error: null, shared: false };
+    const phone = sharedPhone();
+    if (!phone) return { data: localState, error: null, shared: false };
+    const { data, error } = await cloud.database
+      .from(SHARED_TABLE)
+      .select("state, updated_at")
+      .eq("phone", phone)
+      .maybeSingle();
+    if (error) return { data: localState, error: new Error(formatError(error)), shared: false };
+    const merged = applySharedState(localState, data && data.state ? data.state : null);
+    const pushed = await writeShared(merged);
+    if (pushed.error) return { data: merged, error: pushed.error, shared: true };
+    return { data: merged, error: null, shared: true };
   }
 
   function getLastSync() {
@@ -503,6 +592,9 @@ const CloudStore = (() => {
     setActiveProfile,
     readProgress,
     writeProgress,
+    syncShared,
+    writeShared,
+    sharedPhone,
     schedulePush,
     mergeState,
     computeStats,

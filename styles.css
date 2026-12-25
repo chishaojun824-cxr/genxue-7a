@@ -304,6 +304,9 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .recite-card.done { border-color: #a8e2d2; }
 .recite-content { white-space: pre-wrap; line-height: 1.9; font-size: 13px; color: var(--ink); background: var(--panel-soft); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; max-height: 320px; overflow-y: auto; }
 .recite-content.hidden { display: none; }
+.special-search { flex: 1; min-width: 180px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 0 12px; color: var(--ink); outline: none; font-size: 12px; }
+.special-search:focus { border-color: var(--brand-2); }
+.recite-card h3 { font-size: 14px; }
 
 .quiz-toolbar { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; padding: 18px 20px; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 150px; }

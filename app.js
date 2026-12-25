@@ -30,7 +30,10 @@ let ui = {
   taskFilter: "pending",
   reciteSubject: "chinese",
   reciteVolume: "all",
-  reciteHidden: {}
+  reciteHidden: {},
+  specialCat: "word",
+  specialHidden: {},
+  specialSearch: ""
 };
 
 function initUIFromState() {
@@ -251,8 +254,9 @@ function getPageMeta(page) {
     course: ["同步课程", `${subject.edition} · ${currentUnit().title}`],
     training: ["同步训练", `${subject.name}分层练习 · 自动批改`],
     tasks: ["班级任务", `${subject.name} · 老师布置的学习任务`],
-    wrong: ["错题本", `${subject.name} · 按知识点归集`],
+    wrong: ["错题复习", `${subject.name} · 按知识点归集`],
     recite: ["背诵清单", "七科重难点 · 知识清单与答题模板"],
+    special: ["专项积累", "九类专项 · 随查随背 · 隐藏自测"],
     teacher: ["班级学情", `${subject.name}教研组 · 任务与薄弱点`],
     curriculum: ["教材架构", "七至九年级全六册 · 七科同步"],
     deploy: ["远程访问", "从本机预览到多人在线的部署路径"],
@@ -420,6 +424,7 @@ function render() {
     tasks: renderTasks,
     wrong: renderWrong,
     recite: renderRecite,
+    special: renderSpecial,
     teacher: renderTeacher,
     curriculum: renderCurriculum,
     deploy: renderDeploy,
@@ -738,7 +743,7 @@ function renderTraining() {
   return `
     <div class="page-head">
       <div><h1>同步训练</h1><p>支持选择题、填空题和解答题；提交后显示解析、参考答案或评分依据。</p></div>
-      <div class="page-actions"><button class="btn" data-page="wrong">查看错题本</button></div>
+      <div class="page-actions"><button class="btn" data-page="wrong">查看错题复习</button></div>
     </div>
     <div class="grid grid-2">
       <div class="card panel">
@@ -879,7 +884,7 @@ function renderQuizResult() {
     <div class="card result-card">
       <div class="result-score">${quiz.accuracy}%</div>
       <p class="muted">${level} · ${escapeHTML(new Date().toLocaleDateString("zh-CN"))}</p>
-      <div class="result-grid"><div><strong>${quiz.ids.length}</strong><span>练习题目</span></div><div><strong>${quiz.correct}</strong><span>答对题数</span></div><div><strong>${wrongCount}</strong><span>进入错题本</span></div></div>
+      <div class="result-grid"><div><strong>${quiz.ids.length}</strong><span>练习题目</span></div><div><strong>${quiz.correct}</strong><span>答对题数</span></div><div><strong>${wrongCount}</strong><span>进入错题复习</span></div></div>
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
         ${wrongCount ? `<button class="btn primary" data-retry-wrong>立即重做错题</button>` : `<button class="btn primary" data-page="training">再做一组</button>`}
         <button class="btn" data-page="dashboard">返回首页</button>
@@ -928,7 +933,7 @@ function renderWrong() {
   const weak = weakKnowledgePoints();
   return `
     <div class="page-head">
-      <div><h1>错题本</h1><p>当前学科：${escapeHTML(currentSubject().name)}。错题按知识点归集，重做答对后自动移出待复习列表。</p></div>
+      <div><h1>错题复习</h1><p>当前学科：${escapeHTML(currentSubject().name)}。错题按知识点归集，重做答对后自动移出待复习列表。</p></div>
       <div class="page-actions"><button class="btn primary" data-retry-wrong ${active.length ? "" : "disabled"}>错题重练</button><button class="btn" data-review-kp="${weak[0]?.id || catalog.knowledgePoints.find(point => point.subjectId === ui.subjectId)?.id}">个性化复习</button></div>
     </div>
     <div class="grid grid-3">
@@ -1139,6 +1144,68 @@ function renderRecite() {
   `;
 }
 
+function renderSpecial() {
+  const data = (typeof SPECIAL_DATA !== "undefined" && SPECIAL_DATA) || { categories: [], items: [] };
+  const cats = data.categories || [];
+  const cat = cats.find(item => item.id === ui.specialCat) || cats[0] || { name: "专项积累", tip: "", icon: "⭐" };
+  const all = (data.items || []).filter(item => item.cat === cat.id);
+  const keyword = String(ui.specialSearch || "").trim().toLowerCase();
+  const items = keyword
+    ? all.filter(item => [item.term, item.detail, item.example, item.tag].join(" ").toLowerCase().includes(keyword))
+    : all;
+  const checked = state.specialChecked || [];
+  const done = all.filter(item => checked.includes(item.id)).length;
+  const percent = all.length ? Math.round(done / all.length * 100) : 0;
+
+  return `
+    <div class="page-head">
+      <div><h1>九类专项积累</h1><p>单词、语法、作文、文言文、阅读、诗词、名句、成语、公式，随查随背，配合隐藏功能默写自测。</p></div>
+      <div class="page-actions">
+        <button class="btn" data-special-mark-all>全部标记已背</button>
+        <button class="btn" data-special-reset>重置本类进度</button>
+      </div>
+    </div>
+
+    <div class="card panel">
+      <div class="panel-head">
+        <div><h3>${escapeHTML(cat.icon)} ${escapeHTML(cat.name)}进度</h3><p>共 ${all.length} 条 · 已背 ${done} 条${keyword ? ` · 筛选出 ${items.length} 条` : ""}</p></div>
+        <span class="badge green">${percent}%</span>
+      </div>
+      <div class="quiz-progress"><span style="width:${percent}%"></span></div>
+      <div class="switch-row" style="margin-top:16px">
+        ${cats.map(item => `<button class="badge ${cat.id === item.id ? "green" : "gray"}" data-special-cat="${item.id}" style="border:0;display:inline-flex;align-items:center;gap:5px">${escapeHTML(item.icon)} ${escapeHTML(item.name)}</button>`).join("")}
+      </div>
+      <div class="switch-row">
+        <strong class="small">快速查找</strong>
+        <input id="specialSearch" class="special-search" type="search" placeholder="输入关键词筛选本类条目" value="${escapeHTML(ui.specialSearch)}" data-special-search>
+      </div>
+    </div>
+
+    <div class="note-box section">${escapeHTML(cat.tip || "按条目逐条默写，勾选已背后可在小程序端继续复习。")}</div>
+
+    <div class="grid grid-2 section">
+      ${items.length ? items.map(item => {
+        const isDone = checked.includes(item.id);
+        const hidden = ui.specialHidden[item.id];
+        const body = `${item.detail}${item.example ? `\n例：${item.example}` : ""}`;
+        return `
+          <div class="card recite-card ${isDone ? "done" : ""}">
+            <div class="panel-head">
+              <div><h3>${escapeHTML(item.term)}</h3><p>${escapeHTML(cat.name)} · ${escapeHTML(item.tag || "专项")}</p></div>
+              <span class="badge ${isDone ? "green" : "gray"}">${isDone ? "已背" : "待背"}</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+              <button class="btn sm" data-special-hide="${item.id}">${hidden ? "显示内容" : "隐藏内容"}</button>
+              <button class="btn sm ${isDone ? "" : "primary"}" data-special-toggle="${item.id}">${isDone ? "取消已背" : "标记已背"}</button>
+            </div>
+            <div class="recite-content ${hidden ? "hidden" : ""}">${escapeHTML(body)}</div>
+          </div>
+        `;
+      }).join("") : `<div class="empty">没有匹配的条目，换个关键词试试</div>`}
+    </div>
+  `;
+}
+
 async function refreshClassOverview() {
   if (!CloudStore.isCloud() || !Auth.isTeacher()) return;
   const result = await CloudStore.fetchClassOverview();
@@ -1181,7 +1248,7 @@ function renderTeacher() {
       <div class="grid grid-3">
         <div class="note-box">${subject.id === "chinese" ? "阅读理解先抓结构和线索，再分析语言；写作训练要围绕一个中心选材。" : subject.id === "math" ? "有理数运算先定符号再算绝对值；方程应用关键是找等量关系并检验结果。" : "英语先夯实主题词汇，再用核心句型输出；语法讲解要放进真实情境。"}</div>
         <div class="note-box">对完成率低于 70% 的学生，先安排基础题过关，再进入提升训练。</div>
-        <div class="note-box">优先讲评错题本中错误次数最高的知识点，并配套 5 题个性化复习。</div>
+        <div class="note-box">优先讲评错题复习中错误次数最高的知识点，并配套 5 题个性化复习。</div>
       </div>
     </div>
   `;
@@ -1460,6 +1527,56 @@ document.addEventListener("click", event => {
     return;
   }
 
+  const specialCat = target.closest("[data-special-cat]");
+  if (specialCat) {
+    ui.specialCat = specialCat.dataset.specialCat;
+    ui.specialSearch = "";
+    ui.specialHidden = {};
+    render();
+    return;
+  }
+
+  const specialToggle = target.closest("[data-special-toggle]");
+  if (specialToggle) {
+    const id = specialToggle.dataset.specialToggle;
+    state.specialChecked = state.specialChecked || [];
+    const index = state.specialChecked.indexOf(id);
+    if (index >= 0) state.specialChecked.splice(index, 1);
+    else state.specialChecked.push(id);
+    saveState();
+    toast(index >= 0 ? "已取消专项标记" : "已标记为本条已背");
+    render();
+    return;
+  }
+
+  const specialHide = target.closest("[data-special-hide]");
+  if (specialHide) {
+    const id = specialHide.dataset.specialHide;
+    ui.specialHidden[id] = !ui.specialHidden[id];
+    render();
+    return;
+  }
+
+  if (target.closest("[data-special-mark-all]")) {
+    const ids = ((typeof SPECIAL_DATA !== "undefined" && SPECIAL_DATA.items) || [])
+      .filter(item => item.cat === ui.specialCat).map(item => item.id);
+    state.specialChecked = [...new Set([...(state.specialChecked || []), ...ids])];
+    saveState();
+    toast("本类条目已全部标记");
+    render();
+    return;
+  }
+
+  if (target.closest("[data-special-reset]")) {
+    const ids = new Set(((typeof SPECIAL_DATA !== "undefined" && SPECIAL_DATA.items) || [])
+      .filter(item => item.cat === ui.specialCat).map(item => item.id));
+    state.specialChecked = (state.specialChecked || []).filter(id => !ids.has(id));
+    saveState();
+    toast("本类进度已重置");
+    render();
+    return;
+  }
+
   if (target.closest("#menuBtn")) {
     document.getElementById("sidebar").classList.add("open");
     const overlay = document.createElement("div");
@@ -1602,6 +1719,17 @@ document.addEventListener("input", event => {
     }
     return;
   }
+  if (event.target.matches("[data-special-search]")) {
+    const value = event.target.value;
+    ui.specialSearch = value;
+    render();
+    const input = document.getElementById("specialSearch");
+    if (input) {
+      input.focus();
+      try { input.setSelectionRange(value.length, value.length); } catch (_) {}
+    }
+    return;
+  }
   if (event.target.id !== "globalSearch") return;
   const value = event.target.value.trim();
   if (value) {
@@ -1695,6 +1823,10 @@ async function activateCloudAccount(userId, profileOverride, fromWechat = false)
     }
     state = CloudStore.mergeState(base, remoteResult.data);
     cloudSyncEnabled = getSyncPreference();
+    // 绑定手机号后，把本端与小程序端的共享进度合并（微信快捷登录也能跨端同步）
+    const shared = await CloudStore.syncShared(state);
+    if (shared.data) state = shared.data;
+    if (shared.error) toast(`跨端同步未完成：${shared.error.message}（本机记录已保留）`);
   }
 
   state.role = profile.role;
@@ -1710,11 +1842,16 @@ Auth.configure({
   getSyncEnabled: () => cloudSyncEnabled,
   getLastSync: () => CloudStore.getLastSync(),
   getProfile: () => currentAccount,
-  onProfileUpdated: profile => {
+  onProfileUpdated: async profile => {
     if (!currentAccount) return;
     currentAccount = { ...currentAccount, ...(profile || {}) };
     Auth.setActiveAccount(currentAccount);
     CloudStore.setActiveProfile(currentAccount);
+    // 绑定手机号后立即与小程序共享同一份进度
+    if (CloudStore.sharedPhone()) {
+      const shared = await CloudStore.syncShared(state);
+      if (shared.data) { state = shared.data; saveState(); }
+    }
     render();
   },
   onToggleSync: async enabled => {
@@ -1731,6 +1868,8 @@ Auth.configure({
     if (!currentAccount || !CloudStore.isCloud()) {
       return { error: new Error("当前为离线模式，请先登录或开启云同步") };
     }
+    const shared = await CloudStore.syncShared(state);
+    if (shared.data) { state = shared.data; saveState(); }
     return CloudStore.syncNow(state, currentAccount);
   },
   onEnterOffline: async () => {
