@@ -2,7 +2,8 @@
 (function () {
   const data = {
     categories: [
-      { id: "word", name: "单词", icon: "🔤", color: "#35c59b", tip: "高中英语核心词汇：按词性记释义，再用例句固化搭配；隐藏释义自测拼写。" },
+      { id: "word", name: "单词", icon: "🔤", color: "#35c59b", tip: "初高中英语词汇完整体系：初中按主题词群、词法、短语与易混辨析铺开，高中按课标核心词、搭配、熟词生义与构词法进阶；隐藏释义自测拼写。",
+        groups: [{ id: "junior", name: "初中" }, { id: "senior", name: "高中" }] },
       { id: "grammar", name: "语法", icon: "📐", color: "#35c59b", tip: "初高中必学语法体系：先记规则名称，再背典型例句，做题时先判时态与结构。" },
       { id: "writing", name: "作文", icon: "✍️", color: "#f58a3c", tip: "按昆明中考、云南高考常见命题方向整理的参考范文：先审题立意，再套结构，最后积累可迁移的句式与素材。",
         groups: [{ id: "chinese", name: "语文" }, { id: "english", name: "英语" }] },
