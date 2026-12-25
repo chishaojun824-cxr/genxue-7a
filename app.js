@@ -32,6 +32,7 @@ let ui = {
   reciteVolume: "all",
   reciteHidden: {},
   specialCat: "word",
+  specialGroup: "",
   specialHidden: {},
   specialSearch: ""
 };
@@ -1148,7 +1149,9 @@ function renderSpecial() {
   const data = (typeof SPECIAL_DATA !== "undefined" && SPECIAL_DATA) || { categories: [], items: [] };
   const cats = data.categories || [];
   const cat = cats.find(item => item.id === ui.specialCat) || cats[0] || { name: "专项积累", tip: "", icon: "⭐" };
-  const all = (data.items || []).filter(item => item.cat === cat.id);
+  const groups = cat.groups || [];
+  const groupId = groups.length ? (groups.some(g => g.id === ui.specialGroup) ? ui.specialGroup : groups[0].id) : "";
+  const all = (data.items || []).filter(item => item.cat === cat.id && (!groupId || item.group === groupId));
   const keyword = String(ui.specialSearch || "").trim().toLowerCase();
   const items = keyword
     ? all.filter(item => [item.term, item.detail, item.example, item.tag].join(" ").toLowerCase().includes(keyword))
@@ -1159,7 +1162,7 @@ function renderSpecial() {
 
   return `
     <div class="page-head">
-      <div><h1>九类专项积累</h1><p>单词、语法、作文、文言文、阅读、诗词、名句、成语、公式，随查随背，配合隐藏功能默写自测。</p></div>
+      <div><h1>九类专项积累</h1><p>初高中单词、语法、作文、文言文、阅读、诗词、名句、成语与公式，随查随背，配合隐藏功能默写自测。</p></div>
       <div class="page-actions">
         <button class="btn" data-special-mark-all>全部标记已背</button>
         <button class="btn" data-special-reset>重置本类进度</button>
@@ -1168,13 +1171,17 @@ function renderSpecial() {
 
     <div class="card panel">
       <div class="panel-head">
-        <div><h3>${escapeHTML(cat.icon)} ${escapeHTML(cat.name)}进度</h3><p>共 ${all.length} 条 · 已背 ${done} 条${keyword ? ` · 筛选出 ${items.length} 条` : ""}</p></div>
+        <div><h3>${escapeHTML(cat.icon)} ${escapeHTML(cat.name)}${groupId ? ` · ${escapeHTML((groups.find(g => g.id === groupId) || {}).name || "")}` : ""}进度</h3><p>共 ${all.length} 条 · 已背 ${done} 条${keyword ? ` · 筛选出 ${items.length} 条` : ""}</p></div>
         <span class="badge green">${percent}%</span>
       </div>
       <div class="quiz-progress"><span style="width:${percent}%"></span></div>
       <div class="switch-row" style="margin-top:16px">
         ${cats.map(item => `<button class="badge ${cat.id === item.id ? "green" : "gray"}" data-special-cat="${item.id}" style="border:0;display:inline-flex;align-items:center;gap:5px">${escapeHTML(item.icon)} ${escapeHTML(item.name)}</button>`).join("")}
       </div>
+      ${groups.length ? `<div class="switch-row" style="margin-top:12px">
+        <strong class="small">子分类</strong>
+        ${groups.map(g => `<button class="badge ${groupId === g.id ? "orange" : "gray"}" data-special-group="${g.id}" style="border:0">${escapeHTML(g.name)}</button>`).join("")}
+      </div>` : ""}
       <div class="switch-row">
         <strong class="small">快速查找</strong>
         <input id="specialSearch" class="special-search" type="search" placeholder="输入关键词筛选本类条目" value="${escapeHTML(ui.specialSearch)}" data-special-search>
@@ -1187,7 +1194,7 @@ function renderSpecial() {
       ${items.length ? items.map(item => {
         const isDone = checked.includes(item.id);
         const hidden = ui.specialHidden[item.id];
-        const body = `${item.detail}${item.example ? `\n例：${item.example}` : ""}`;
+        const body = `${item.detail}${item.example ? `\n${item.example}` : ""}`;
         return `
           <div class="card recite-card ${isDone ? "done" : ""}">
             <div class="panel-head">
@@ -1527,9 +1534,19 @@ document.addEventListener("click", event => {
     return;
   }
 
+  const specialGroup = target.closest("[data-special-group]");
+  if (specialGroup) {
+    ui.specialGroup = specialGroup.dataset.specialGroup;
+    ui.specialSearch = "";
+    ui.specialHidden = {};
+    render();
+    return;
+  }
+
   const specialCat = target.closest("[data-special-cat]");
   if (specialCat) {
     ui.specialCat = specialCat.dataset.specialCat;
+    ui.specialGroup = "";
     ui.specialSearch = "";
     ui.specialHidden = {};
     render();
@@ -1557,22 +1574,23 @@ document.addEventListener("click", event => {
     return;
   }
 
-  if (target.closest("[data-special-mark-all]")) {
+  if (target.closest("[data-special-mark-all]") || target.closest("[data-special-reset]")) {
+    const meta = ((typeof SPECIAL_DATA !== "undefined" && SPECIAL_DATA.categories) || [])
+      .find(c => c.id === ui.specialCat) || {};
+    const groups = meta.groups || [];
+    const groupId = groups.length ? (groups.some(g => g.id === ui.specialGroup) ? ui.specialGroup : groups[0].id) : "";
     const ids = ((typeof SPECIAL_DATA !== "undefined" && SPECIAL_DATA.items) || [])
-      .filter(item => item.cat === ui.specialCat).map(item => item.id);
-    state.specialChecked = [...new Set([...(state.specialChecked || []), ...ids])];
+      .filter(item => item.cat === ui.specialCat && (!groupId || item.group === groupId))
+      .map(item => item.id);
+    if (target.closest("[data-special-mark-all]")) {
+      state.specialChecked = [...new Set([...(state.specialChecked || []), ...ids])];
+      toast("本类条目已全部标记");
+    } else {
+      const set = new Set(ids);
+      state.specialChecked = (state.specialChecked || []).filter(id => !set.has(id));
+      toast("本类进度已重置");
+    }
     saveState();
-    toast("本类条目已全部标记");
-    render();
-    return;
-  }
-
-  if (target.closest("[data-special-reset]")) {
-    const ids = new Set(((typeof SPECIAL_DATA !== "undefined" && SPECIAL_DATA.items) || [])
-      .filter(item => item.cat === ui.specialCat).map(item => item.id));
-    state.specialChecked = (state.specialChecked || []).filter(id => !ids.has(id));
-    saveState();
-    toast("本类进度已重置");
     render();
     return;
   }

@@ -8,7 +8,19 @@ const dir = __dirname;
 const ctx = { console, Date, Math, JSON, Array, Object, String, Number, Boolean, RegExp, Error, Set, Map };
 ctx.window = ctx;
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(dir, "special-data.js"), "utf8"), ctx, { filename: "special-data.js" });
+const sources = [
+  "special-data.js",
+  "special-word.js",
+  "special-grammar.js",
+  "special-writing.js",
+  "special-classical.js",
+  "special-reading.js",
+  "special-poetry.js",
+  "special-famous.js",
+  "special-idiom.js",
+  "special-formula.js"
+];
+sources.forEach(f => vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), ctx, { filename: f }));
 const special = vm.runInContext("SPECIAL_DATA", ctx);
 const raw = Buffer.from(JSON.stringify(special), "utf8");
 const b64 = zlib.deflateRawSync(raw, { level: 9 }).toString("base64");
